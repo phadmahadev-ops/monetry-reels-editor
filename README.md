@@ -23,6 +23,12 @@ A sample video is bundled — open the editor and it loads automatically, captio
 
 ---
 
+## Template Samples
+
+12 styles rendered live on the demo video — the full library has 430 templates:
+
+![Template samples grid](demo/templates-grid.jpg)
+
 ## Features
 
 - **430 caption templates** — glow, chrome, kinetic, behind-the-person, desi, editorial, neon, retro and more. Search with the search box (press `/`) or filter Popular / With Fonts.

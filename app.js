@@ -53,11 +53,15 @@ function applyStyle(el, st){
 }
 function heroColorStyle(el, tpl){
   el.classList.remove('grad-text');
-  el.style.background = '';
+  el.style.backgroundImage = '';
+  el.style.backgroundClip = '';
+  el.style.webkitBackgroundClip = '';
   el.style.color = '';
   el.style.textShadow = '0 2px 14px rgba(0,0,0,.65), 0 0 2px rgba(0,0,0,.45)';
   if (tpl.gradient && tpl.gradient.length){
-    el.style.background = 'linear-gradient(180deg,' + tpl.gradient.join(',') + ')';
+    el.style.backgroundImage = 'linear-gradient(180deg,' + tpl.gradient.join(',') + ')';
+    el.style.backgroundClip = 'text';
+    el.style.webkitBackgroundClip = 'text';
     el.classList.add('grad-text');
   } else if (tpl.color){
     el.style.color = tpl.color;
