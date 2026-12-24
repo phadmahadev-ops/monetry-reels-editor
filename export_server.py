@@ -100,28 +100,34 @@ HINDI_TO_HINGLISH_MAP = {
 }
 
 def devanagari_to_hinglish_word(word: str) -> str:
-    """Convert a Hindi Devanagari word to clean Romanized Hinglish."""
+    """Convert any Indic-script word (Devanagari/Bengali/Telugu/Kannada/...) to Romanized Hinglish."""
     if not word:
         return ""
-    # If already pure ASCII (English words like 'invest', 'future', 'NIMS'), preserve as-is
     if all(ord(c) < 128 for c in word):
         return word
     clean = word.strip(" ,.!?;:।")
     if clean in HINDI_TO_HINGLISH_MAP:
         return HINDI_TO_HINGLISH_MAP[clean]
-    # Fallback using indic-transliteration if available
     if HAS_SANSCRIPT:
-        try:
-            roman = sanscript.transliterate(clean, sanscript.DEVANAGARI, sanscript.ITRANS)
-            # Basic phonetic cleanup for natural social reels reading
-            roman = roman.replace('sh', 'sh').replace('A', 'aa').replace('I', 'ee').replace('U', 'oo')
-            roman = roman.replace('M', 'n').replace('.N', 'n').replace('a$', '')
-            return roman.lower().capitalize() if len(roman) > 3 else roman.lower()
-        except Exception:
-            pass
+        schemes = []
+        for ch in clean:
+            o = ord(ch)
+            for lo, hi, sch in [(0x0900,0x097F,sanscript.DEVANAGARI),(0x0980,0x09FF,sanscript.BENGALI),
+                                (0x0A00,0x0A7F,sanscript.GURMUKHI),(0x0A80,0x0AFF,sanscript.GUJARATI),
+                                (0x0B80,0x0BFF,sanscript.TAMIL),(0x0C00,0x0C7F,sanscript.TELUGU),
+                                (0x0C80,0x0CFF,sanscript.KANNADA),(0x0D00,0x0D7F,sanscript.MALAYALAM)]:
+                if lo <= o <= hi and sch not in schemes:
+                    schemes.append(sch)
+        for sch in schemes:
+            try:
+                roman = sanscript.transliterate(clean, sch, sanscript.ITRANS)
+                roman = roman.replace('A', 'aa').replace('I', 'ee').replace('U', 'oo')
+                roman = roman.replace('M', 'n').replace('.N', 'n')
+                if roman:
+                    return roman.lower().capitalize() if len(roman) > 3 else roman.lower()
+            except Exception:
+                continue
     return clean
-
-
 HOOK_WORDS = {"future","secure","invest","universal","city","golden","opportunity","township",
               "amenities","swimming","pool","banquet","hall","gym","plots","commercial",
               "residential","120","bigha","namaskar"}
@@ -135,7 +141,7 @@ def get_whisper():
         with WHISPER_LOCK:
             if WHISPER_MODEL is None:
                 from faster_whisper import WhisperModel
-                WHISPER_MODEL = WhisperModel('small', device='cpu', compute_type='int8')
+                WHISPER_MODEL = WhisperModel('medium', device='cpu', compute_type='int8')
     return WHISPER_MODEL
 
 def transcribe_job(jid, in_path):
@@ -159,6 +165,10 @@ def transcribe_job(jid, in_path):
                 if any('\u0600' <= ch <= '\u06ff' for ch in raw):
                     continue
                 latn = devanagari_to_hinglish_word(raw)
+                if not latn.strip('.,!?;:… '):
+                    continue
+                if any(ord(c) > 127 for c in latn):
+                    continue
                 if not latn:
                     continue
                 st = round(float(w.start), 3); en = round(float(w.end), 3)
