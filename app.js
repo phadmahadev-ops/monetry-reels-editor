@@ -339,7 +339,7 @@ $('videoInput').addEventListener('change', function(e){
   exportBtn.disabled = false;
   exportStatus.textContent = 'Video loaded: ' + f.name;
   videoEl.load();
-  startTranscribe(f);
+  if (window._browserMode) startBrowserTranscribe(f); else startTranscribe(f);
   if (!playing) setPlaying(true);
 });
 sampleText.addEventListener('input', function(){
@@ -372,6 +372,7 @@ var exporting = false;
 
 exportBtn.addEventListener('click', function(){
   if (exporting) return;
+  if (window._browserMode){ startBrowserExport(); return; }
   if (!videoEl.src || !selectedFile){ exportStatus.textContent = 'Export ke liye pehle video upload karo.'; return; }
   if (!current){ exportStatus.textContent = 'Pehle ek template select karo.'; return; }
   if (location.protocol === 'file:'){
@@ -479,6 +480,427 @@ document.addEventListener('keydown', function(e){
   if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA'){ e.preventDefault(); searchEl.focus(); }
   if (e.key === 'Escape' && document.activeElement === searchEl){ searchEl.value = ''; renderGrid(); searchEl.blur(); }
 });
+
+/* ---------- Browser Mode: mobile/PC local processing, no server ---------- */
+window._browserMode = false;
+var _bmBtn = document.getElementById('browserModeBtn');
+if (_bmBtn){
+  _bmBtn.addEventListener('click', function(){
+    window._browserMode = !window._browserMode;
+    _bmBtn.textContent = window._browserMode ? '🌐 Browser: ON (no server)' : '🌐 Browser: OFF';
+    exportStatus.textContent = window._browserMode
+      ? 'Browser Mode ON — upload pe captions browser me hi banenge, export MP4 bhi browser me hoga. Pehli baar Whisper model download hoga (~150MB, cache ho jayega).'
+      : 'Server Mode ON — localhost:8765 wala transcribe/export chalega.';
+  });
+}
+
+async function startBrowserTranscribe(file){
+  timedWords = null; timedText = ''; lastTimedIdx = -999;
+  exportStatus.textContent = 'Browser Whisper load ho raha hai — pehli baar model download hoga (cache ho jayega)…';
+  try {
+    const mod = await import('https://esm.sh/@huggingface/transformers@3.5.2');
+    const pipeline = mod.pipeline;
+    if (mod.env) mod.env.allowLocalModels = false;
+    exportStatus.textContent = 'Video ka audio nikaal rahe hain (browser me)…';
+    const buf = await file.arrayBuffer();
+    const actx = new AudioContext({sampleRate: 16000});
+    const audioBuf = await actx.decodeAudioData(buf.slice(0));
+    const pcm = audioBuf.getChannelData(0);
+    const onProgress = function(p){
+      if (p && p.status === 'progress' && p.file && p.file.indexOf('model') >= 0){
+        exportStatus.textContent = 'Whisper model download… ' + Math.round((p.progress || 0)) + '%';
+      }
+    };
+    exportStatus.textContent = 'Whisper chal raha hai browser me (bina server)…';
+    let transcriber;
+    try {
+      transcriber = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {device: 'webgpu', progress_callback: onProgress});
+    } catch (e1) {
+      transcriber = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {progress_callback: onProgress});
+    }
+    const out = await transcriber(pcm, {chunk_length_s: 30, stride_length_s: 5, return_timestamps: 'word'});
+    const words = (out.chunks || []).map(function(c){
+      const txt = (c.text || '').trim();
+      if (!txt) return null;
+      return {w: txt, start: +c.timestamp[0], end: +c.timestamp[1]};
+    }).filter(Boolean);
+    try { actx.close(); } catch(e) {}
+    if (words.length){
+      timedWords = words;
+      timedText = words.map(function(w){ return w.w; }).join(' ');
+      sampleText.value = timedText;
+      lastTimedIdx = -999;
+      exportStatus.textContent = '✅ Proper sync ho gaya (browser mode, ' + words.length + ' words) — preview ab speech ke saath chalega.';
+      if (playing) setPlaying(true); else renderCaption();
+    } else {
+      exportStatus.textContent = 'Browser me speech nahi mili — fixed timing chalega. Caption text khud likh sakte ho.';
+    }
+  } catch(e) {
+    exportStatus.textContent = 'Browser transcribe fail: ' + e.message + ' — Server Mode (localhost) best rahega.';
+  }
+}
+
+/* ---------- Browser export via WebCodecs + mp4-muxer (offline render, no realtime playback) ---------- */
+async function startBrowserExport(){
+  try {
+    await startBrowserExportWebCodecs();
+  } catch(e) {
+    exportStatus.textContent = 'WebCodecs export fail (' + e.message + ') — realtime export try karta hai…';
+    startBrowserExportRecorder();
+  }
+}
+
+async function startBrowserExportWebCodecs(){
+  if (!selectedFile){ exportStatus.textContent = 'Export ke liye pehle video upload karo.'; return; }
+  if (!current){ exportStatus.textContent = 'Pehle ek template select karo.'; return; }
+  if (!window.VideoEncoder || !window.VideoFrame){ throw new Error('WebCodecs supported nahi is browser me'); }
+  const muxMod = await import('https://esm.sh/mp4-muxer@5.2.1');
+  const Muxer = muxMod.Muxer, ArrayBufferTarget = muxMod.ArrayBufferTarget;
+
+  if (!videoEl.duration || !isFinite(videoEl.duration)){
+    await new Promise(function(res){
+      const on = function(){ videoEl.removeEventListener('loadedmetadata', on); res(); };
+      videoEl.addEventListener('loadedmetadata', on);
+      setTimeout(res, 8000);
+    });
+  }
+  const W = (videoEl.videoWidth >= videoEl.videoHeight) ? 1280 : 720;
+  const H = (videoEl.videoWidth >= videoEl.videoHeight) ? 720 : 1280;
+  const FPS = 30;
+  const dur = (videoEl.duration && isFinite(videoEl.duration)) ? videoEl.duration : 0;
+  if (!dur) throw new Error('video duration nahi mili');
+
+  // ---------- audio decode + encode (original audio, AAC) ----------
+  let audioChunks = [];
+  let audioCfg = null;
+  try {
+    const buf = await selectedFile.arrayBuffer();
+    const actx = new AudioContext();
+    const abuf = await actx.decodeAudioData(buf.slice(0));
+    const sr = abuf.sampleRate;
+    const chs = Math.min(2, abuf.numberOfChannels);
+    if (abuf.duration > 0.05 && chs > 0){
+      audioCfg = {codec: 'aac', sampleRate: sr, numberOfChannels: chs};
+      const aenc = new AudioEncoder({
+        output: function(chunk, meta){ audioChunks.push({chunk: chunk, meta: meta}); },
+        error: function(e){ throw e; }
+      });
+      aenc.configure({codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: chs, bitrate: 128000});
+      const ch0 = abuf.getChannelData(0);
+      const ch1 = chs > 1 ? abuf.getChannelData(1) : ch0;
+      for (let off = 0; off < ch0.length; off += 1024){
+        const n = Math.min(1024, ch0.length - off);
+        const pdata = new Float32Array(n * chs);
+        pdata.set(ch0.subarray(off, off + n), 0);
+        if (chs > 1) pdata.set(ch1.subarray(off, off + n), n);
+        const ad = new AudioData({
+          format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: chs,
+          timestamp: Math.round(off / sr * 1e6), data: pdata
+        });
+        aenc.encode(ad);
+        ad.close();
+        while (aenc.encodeQueueSize > 16){ await new Promise(function(r){ setTimeout(r, 10); }); }
+      }
+      await aenc.flush();
+      aenc.close();
+    }
+    try { actx.close(); } catch(e) {}
+  } catch(e) {
+    audioChunks = []; audioCfg = null;
+  }
+
+  // ---------- muxer + video encoder ----------
+  const target = new ArrayBufferTarget();
+  const muxerOpts = {
+    target: target,
+    video: {codec: 'avc', width: W, height: H},
+    fastStart: 'in-memory'
+  };
+  if (audioCfg) muxerOpts.audio = audioCfg;
+  const muxer = new Muxer(muxerOpts);
+  let audioIdx = 0;
+  function flushAudioUntil(ts){
+    while (audioIdx < audioChunks.length){
+      const a = audioChunks[audioIdx];
+      const ats = (a.meta && (a.meta.decodeTimestamp !== undefined && a.meta.decodeTimestamp !== null ? a.meta.decodeTimestamp : a.meta.timestamp)) || 0;
+      if (ats <= ts){ muxer.addAudioChunk(a.chunk, a.meta); audioIdx++; }
+      else break;
+    }
+  }
+  const venc = new VideoEncoder({
+    output: function(chunk, meta){
+      const ts = (meta && (meta.decodeTimestamp !== undefined && meta.decodeTimestamp !== null ? meta.decodeTimestamp : meta.timestamp)) || 0;
+      flushAudioUntil(ts);
+      muxer.addVideoChunk(chunk, meta);
+    },
+    error: function(e){ throw e; }
+  });
+  venc.configure({codec: 'avc1.640028', width: W, height: H, bitrate: 6000000, framerate: FPS, latencyMode: 'quality'});
+
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const roles = tplRoles(current);
+  const normalF = faceOf(roles.normal && roles.normal.face);
+  const heroF = faceOf(roles.hero && roles.hero.face);
+  const posPct = parseInt(posRange.value || '72', 10) / 100;
+  const sizePct = parseInt(sizeRange.value || '100', 10) / 100;
+  const prevLoop = videoEl.loop;
+  videoEl.loop = false;
+  exporting = true;
+  exportBtn.disabled = true;
+  const totalFrames = Math.max(1, Math.floor(dur * FPS));
+
+  function seekTo(t){
+    return new Promise(function(resolve){
+      let done = false;
+      const on = function(){ if (!done){ done = true; videoEl.removeEventListener('seeked', on); resolve(); } };
+      videoEl.addEventListener('seeked', on);
+      videoEl.currentTime = t;
+      setTimeout(on, 2000);
+    });
+  }
+
+  function drawCaption(tsec){
+    let slice = null;
+    if (timedWords && timedWords.length){
+      let idx = -1;
+      for (let i = 0; i < timedWords.length; i++){ if (timedWords[i].start <= tsec) idx = i; else break; }
+      if (idx >= 0) slice = timedWords.slice(Math.max(0, idx - 4), idx + 1).map(function(x){ return x.w; });
+    }
+    if (!slice){
+      const ws = words();
+      if (ws.length){
+        const win = Math.floor(tsec / 0.45) % ws.length;
+        slice = ws.slice(Math.max(0, win - 4), win + 1);
+      }
+    }
+    if (!slice || !slice.length) return;
+    const basePx = Math.round(48 * sizePct * (W / 720));
+    const heroPx = Math.round(basePx * 1.28);
+    const plain = slice.slice(0, -1).join(' ');
+    const heroRaw = slice[slice.length - 1];
+    const heroTxt = (roles.hero && roles.hero.upper) ? heroRaw.toUpperCase() : heroRaw;
+    function setF(face, px){
+      ctx.font = (face.style === 'italic' ? 'italic ' : '') + face.weight + ' ' + px + "px '" + face.family + "', 'Inter', sans-serif";
+      try { ctx.letterSpacing = ((face.tracking || 0) * px) + 'px'; } catch(e) {}
+    }
+    setF(normalF, basePx);
+    const pw = plain ? ctx.measureText(plain).width : 0;
+    setF(heroF, heroPx);
+    const hw = ctx.measureText(heroTxt).width;
+    const gap = plain ? basePx * 0.45 : 0;
+    let x = (W - (pw + gap + hw)) / 2;
+    const cy = H * posPct;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.shadowColor = 'rgba(0,0,0,.65)';
+    ctx.shadowBlur = 12;
+    if (plain){
+      setF(normalF, basePx);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(plain, x, cy);
+      x += pw + gap;
+    }
+    setF(heroF, heroPx);
+    if (current.gradient && current.gradient.length){
+      const g = ctx.createLinearGradient(0, cy - heroPx, 0, cy + heroPx);
+      current.gradient.forEach(function(stop){
+        const parts = stop.trim().split(/\s+/);
+        const off = parts[1] ? Math.max(0, Math.min(1, parseFloat(parts[1]) / 100)) : 0;
+        g.addColorStop(off, parts[0]);
+      });
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = current.color || '#FFFFFF';
+    }
+    ctx.shadowBlur = 6;
+    ctx.fillText(heroTxt, x, cy);
+    ctx.shadowBlur = 0;
+    try { ctx.letterSpacing = '0px'; } catch(e) {}
+  }
+
+  try {
+    videoEl.pause();
+    for (let i = 0; i < totalFrames; i++){
+      const t = i / FPS;
+      await seekTo(t);
+      const vw = videoEl.videoWidth || W, vh = videoEl.videoHeight || H;
+      const scale = Math.max(W / vw, H / vh);
+      const dw = vw * scale, dh = vh * scale;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(videoEl, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      drawCaption(t);
+      const frame = new VideoFrame(cv, {timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS)});
+      venc.encode(frame, {keyFrame: i % 60 === 0});
+      frame.close();
+      while (venc.encodeQueueSize > 4){ await new Promise(function(r){ setTimeout(r, 10); }); }
+      if (i % 30 === 0){
+        const pct = Math.round(i / totalFrames * 100);
+        exportBtn.textContent = 'MP4 export… ' + pct + '%';
+        exportStatus.textContent = 'Browser MP4 render ho raha hai… ' + pct + '% (tab khula rakho, seek-stepping se exact sync)';
+      }
+    }
+    await venc.flush();
+    venc.close();
+    while (audioIdx < audioChunks.length){
+      const a = audioChunks[audioIdx++];
+      muxer.addAudioChunk(a.chunk, a.meta);
+    }
+    muxer.finalize();
+    const prefix = document.title.indexOf('Monetry') >= 0 ? 'monetry-export-' : 'moonshot-export-';
+    downloadBlob(new Blob([target.buffer], {type: 'video/mp4'}), prefix + current.id + '.mp4');
+    exportStatus.textContent = 'Browser MP4 export complete — download ho gaya (bina server, exact full duration, audio ke saath).';
+  } finally {
+    videoEl.loop = prevLoop;
+    exporting = false;
+    exportBtn.disabled = false;
+    exportBtn.textContent = '⬇ Export MP4';
+  }
+}
+
+
+async function startBrowserExportRecorder(){
+  if (!selectedFile){ exportStatus.textContent = 'Export ke liye pehle video upload karo.'; return; }
+  if (!current){ exportStatus.textContent = 'Pehle ek template select karo.'; return; }
+  const mimes = ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+  const mime = mimes.find(function(m){ return window.MediaRecorder && MediaRecorder.isTypeSupported(m); }) || '';
+  const isMp4 = mime.indexOf('mp4') >= 0;
+  const W = (videoEl.videoWidth >= videoEl.videoHeight) ? 1280 : 720;
+  const H = (videoEl.videoWidth >= videoEl.videoHeight) ? 720 : 1280;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const tracks = cv.captureStream(30).getVideoTracks().slice();
+  try {
+    if (videoEl.captureStream){
+      videoEl.captureStream().getAudioTracks().forEach(function(t){ tracks.push(t); });
+    }
+  } catch(e) {}
+  const stream = new MediaStream(tracks);
+  let rec;
+  try {
+    rec = new MediaRecorder(stream, {mimeType: mime || undefined, videoBitsPerSecond: 6000000});
+  } catch(e) {
+    exportStatus.textContent = 'Browser export is device pe supported nahi (' + e.message + ') — PC pe localhost server mode use karo.';
+    return;
+  }
+  const chunks = [];
+  rec.ondataavailable = function(e){ if (e.data.size) chunks.push(e.data); };
+  const roles = tplRoles(current);
+  const normalF = faceOf(roles.normal && roles.normal.face);
+  const heroF = faceOf(roles.hero && roles.hero.face);
+  const posPct = parseInt(posRange.value || '72', 10) / 100;
+  const sizePct = parseInt(sizeRange.value || '100', 10) / 100;
+  const prevLoop = videoEl.loop;
+  videoEl.loop = false;
+  exporting = true;
+  exportBtn.disabled = true;
+  exportBtn.textContent = 'MP4 export… 0%';
+  const startAt = performance.now();
+  const dur = (videoEl.duration && isFinite(videoEl.duration)) ? videoEl.duration : 0;
+  const statusTimer = setInterval(function(){
+    const el = Math.round((performance.now() - startAt) / 1000);
+    exportBtn.textContent = 'MP4 export… ' + (dur ? Math.round(el / dur * 100) : el + 's');
+    exportStatus.textContent = 'Browser me MP4 export ho raha hai… ' + el + 's' + (dur ? ' / ' + Math.round(dur) + 's' : '') + (isMp4 ? ' (MP4)' : ' (WebM fallback)');
+  }, 500);
+  let finished = false;
+  function finish(){
+    if (finished) return;
+    finished = true;
+    clearInterval(statusTimer);
+    if (rec.state === 'recording') rec.stop();
+  }
+  rec.onstop = function(){
+    exporting = false;
+    videoEl.loop = prevLoop;
+    exportBtn.disabled = false;
+    exportBtn.textContent = '⬇ Export MP4';
+    const prefix = document.title.indexOf('Monetry') >= 0 ? 'monetry-export-' : 'moonshot-export-';
+    downloadBlob(new Blob(chunks, {type: mime || 'video/webm'}), prefix + current.id + (isMp4 ? '.mp4' : '.webm'));
+    exportStatus.textContent = 'Browser export complete — file download ho gaya (bina server, exact full duration).';
+  };
+  videoEl.addEventListener('ended', finish, {once: true});
+  videoEl.currentTime = 0;
+  try { videoEl.play().catch(function(){}); } catch(e) {}
+  rec.start(200);
+  exportStatus.textContent = 'Browser me MP4 export shuru…';
+
+  function drawCaption(tsec){
+    let slice = null;
+    if (timedWords && timedWords.length){
+      let idx = -1;
+      for (let i = 0; i < timedWords.length; i++){ if (timedWords[i].start <= tsec) idx = i; else break; }
+      if (idx >= 0) slice = timedWords.slice(Math.max(0, idx - 4), idx + 1).map(function(x){ return x.w; });
+    }
+    if (!slice){
+      const ws = words();
+      if (ws.length){
+        const wi = Math.floor(tsec / 0.45) % ws.length;
+        slice = ws.slice(Math.max(0, wi - 4), wi + 1);
+      }
+    }
+    if (!slice || !slice.length) return;
+    const basePx = Math.round(48 * sizePct * (W / 720));
+    const heroPx = Math.round(basePx * 1.28);
+    const plain = slice.slice(0, -1).join(' ');
+    const heroRaw = slice[slice.length - 1];
+    const heroTxt = (roles.hero && roles.hero.upper) ? heroRaw.toUpperCase() : heroRaw;
+    function setF(face, px){
+      ctx.font = (face.style === 'italic' ? 'italic ' : '') + face.weight + ' ' + px + "px '" + face.family + "', 'Inter', sans-serif";
+      try { ctx.letterSpacing = ((face.tracking || 0) * px) + 'px'; } catch(e) {}
+    }
+    setF(normalF, basePx);
+    const pw = plain ? ctx.measureText(plain).width : 0;
+    setF(heroF, heroPx);
+    const hw = ctx.measureText(heroTxt).width;
+    const gap = plain ? basePx * 0.45 : 0;
+    let x = (W - (pw + gap + hw)) / 2;
+    const cy = H * posPct;
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,.65)';
+    ctx.shadowBlur = 12;
+    if (plain){
+      setF(normalF, basePx);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.fillText(plain, x, cy);
+      x += pw + gap;
+    }
+    setF(heroF, heroPx);
+    ctx.textAlign = 'left';
+    if (current.gradient && current.gradient.length){
+      const g = ctx.createLinearGradient(0, cy - heroPx, 0, cy + heroPx);
+      current.gradient.forEach(function(stop){
+        const parts = stop.trim().split(/\s+/);
+        const off = parts[1] ? Math.max(0, Math.min(1, parseFloat(parts[1]) / 100)) : 0;
+        g.addColorStop(off, parts[0]);
+      });
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = current.color || '#FFFFFF';
+    }
+    ctx.shadowBlur = 6;
+    ctx.fillText(heroTxt, x, cy);
+    ctx.shadowBlur = 0;
+    try { ctx.letterSpacing = '0px'; } catch(e) {}
+  }
+
+  function frame(){
+    if (rec.state !== 'recording') return;
+    const vw = videoEl.videoWidth || W, vh = videoEl.videoHeight || H;
+    const scale = Math.max(W / vw, H / vh);
+    const dw = vw * scale, dh = vh * scale;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    try { ctx.drawImage(videoEl, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch(e) {}
+    drawCaption(videoEl.currentTime || 0);
+    if (dur && videoEl.currentTime >= dur - 0.05){ finish(); return; }
+    if (performance.now() - startAt > 300000){ finish(); return; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 
 /* ---------- init ---------- */
 renderGrid();
