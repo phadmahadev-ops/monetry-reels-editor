@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Monetry Reels Editor — Viral Caption Templates</title>
+<link rel="stylesheet" href="fonts.css"/>
+<link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◉</div>
+    <div>
+      <div class="brand-name">MONETRY <span>REELS EDITOR</span></div>
+      <div class="brand-sub">by <a href="https://monetry.in" target="_blank" style="color:#a78bfa;text-decoration:none">monetry.in</a> · 430 viral templates · 400+ fonts</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <a class="btn ghost" href="https://monetry.in" target="_blank">monetry.in ↗</a>
+    <label class="btn ghost" for="videoInput">⬆ Upload Video</label>
+    <input id="videoInput" type="file" accept="video/*" hidden/>
+    <button id="exportBtn" class="btn primary" disabled>⬇ Export MP4</button>
+    <button id="exportJsonBtn" class="btn">Template JSON</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- LEFT: templates -->
+  <aside class="panel left">
+    <div class="panel-head">
+      <h2>Templates</h2>
+      <span id="tplCount" class="count"></span>
+    </div>
+    <input id="search" class="search" type="search" placeholder="Search 430 templates… (e.g. glow, kumar)  [ / ]"/>
+    <div class="tabs">
+      <button class="tab active" data-filter="all">All</button>
+      <button class="tab" data-filter="popular">★ Popular</button>
+      <button class="tab" data-filter="roles">With Fonts</button>
+    </div>
+    <div id="tplGrid" class="tpl-grid"></div>
+  </aside>
+
+  <!-- CENTER: stage -->
+  <section class="stage-wrap">
+    <div class="stage-toolbar">
+      <button id="playBtn" class="btn primary">▶ Preview captions</button>
+      <span id="nowPlaying" class="now-playing">No template selected</span>
+    </div>
+
+    <div id="stage" class="stage">
+      <video id="video" playsinline loop muted></video>
+      <div id="stageEmpty" class="stage-empty">
+        <div class="demo-word">Aa</div>
+        <p>Upload a video (optional)<br/>caption preview works without it</p>
+      </div>
+      <div id="captionBox" class="caption-box">
+        <div id="secondLine" class="second-line"></div>
+        <div id="captionText" class="caption-text"></div>
+      </div>
+    </div>
+
+    <div class="controls card">
+      <label class="ctl">Caption text
+        <input id="sampleText" type="text" value="Ye template bilkul viral ready hai doston"/>
+      </label>
+      <label class="ctl">Size <span id="sizeVal">100%</span>
+        <input id="sizeRange" type="range" min="50" max="180" value="100"/>
+      </label>
+      <label class="ctl">Position <span id="posVal">72%</span>
+        <input id="posRange" type="range" min="30" max="92" value="72"/>
+      </label>
+      <label class="ctl check"><input id="popAnim" type="checkbox" checked/> Pop animation</label>
+    </div>
+    <p id="exportStatus" class="export-status"></p>
+  </section>
+
+  <!-- RIGHT: details -->
+  <aside class="panel right">
+    <div class="panel-head"><h2>Template</h2></div>
+    <div id="details" class="details"></div>
+  </aside>
+</main>
+
+<script src="templates-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

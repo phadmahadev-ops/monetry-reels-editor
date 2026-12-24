@@ -1,0 +1,6 @@
+jobs/
+__pycache__/
+*.pyc
+.env
+app_secrets.json
+*.log
