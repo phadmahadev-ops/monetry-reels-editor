@@ -90,6 +90,81 @@ reels editor · viral captions · auto captions · captions generator · speech 
 
 **Made by [Monetry.in](https://monetry.in)** — Free Stock Market Tools: NIFTY/BANKNIFTY live options chain, OI heatmap, Gann calculator, F&O intelligence for Indian traders. Follow the repo and share it with creators who need viral captions.
 
+## Mobile pe Kaise Use Karein (Bina Server, Bina Installation)
+
+Ye sabse easy tarika hai. Mobile browser me hi sab process hota hai — video kahin upload nahi hota.
+
+1. Live demo kholo: **https://phadmahadev-ops.github.io/monetry-reels-editor/**
+2. Upar **"🌐 Browser: OFF"** button dabao — ye **ON** ho jayega.
+3. **Upload Video** dabao aur apni reel/video select karo (gallery se).
+4. Pehli baar Whisper ka model download hoga (~150 MB) — ye sirf ek baar hota hai, phir phone me cache ho jata hai. Status me "✅ Proper sync ho gaya" aane tak ruko.
+5. Left side se koi template select karo — captions video ke upar realtime dikhenge, bilkul speech ke saath sync.
+6. **Export MP4** dabao — progress % chalega, phir MP4 file seedha phone me download ho jayegi (audio ke saath, watermark nahi).
+
+## PC pe Do Tarike
+
+|  | Browser Mode (no server) | Server Mode (localhost) |
+|---|---|---|
+| Setup | Kuch nahi — sirf browser | Python + ffmpeg install |
+| Captions | Whisper base model (browser) | Whisper medium model (zyada sahi) |
+| Export | WebCodecs MP4 browser me | ffmpeg MP4 (best quality) |
+| Video kahan jata hai | Bahar kahin nahi (tumhare device pe) | Sirf tumhare localhost pe |
+| Best for | Mobile users, quick reels | PC creators, lambi videos, best accuracy |
+
+**Server Mode shuru karne ke liye (PC):**
+
+```bash
+git clone https://github.com/phadmahadev-ops/monetry-reels-editor.git
+cd monetry-reels-editor
+pip install faster-whisper Pillow indic-transliteration
+python export_server.py
+```
+
+Phir browser me **http://localhost:8765/** kholo. (ffmpeg system me hona chahiye — https://ffmpeg.org/download.html se install karke PATH me daalo.)
+
+## Monet r y.in Website me Kaise Lagayein
+
+Is editor ko apni website pe lagane ke 2 tarike hain:
+
+**Tarika 1 — Static hosting (Browser Mode), sabse easy:**
+1. Repo download karo (green **Code** button → Download ZIP).
+2. Hosting ke `public_html` me ek `editor` folder banao (ya subdomain `editor.monetry.in`).
+3. In files/folders ko upload kar do: `index.html`, `app.js`, `styles.css`, `fonts.css`, `templates-data.js`, `fonts/`, `demo/`.
+4. Bas — `https://monetry.in/editor/` (ya tumhara subdomain) pe editor live ho jayega. Users mobile/PC se bina server ke use karenge.
+5. Dhyaan do: Browser Mode ke liye **HTTPS zaroori hai** (bina https ke Whisper/WebCodecs nahi chalte).
+
+**Tarika 2 — Server Mode (best quality), VPS ke saath:**
+1. VPS (ya apne PC) pe repo clone karo aur `python export_server.py` chalao.
+2. Website ke peeche reverse proxy se `/editor` path ko is server (port 8765) pe forward karo.
+3. Is tarike me medium Whisper model chalta hai — Hindi/Hinglish captions zyada sahi aate hain, aur lambi videos tez export hoti hain.
+
+## Pehli Baar Model Download Kyun Hota Hai?
+
+Captions automatic banane ke liye Whisper AI model chahiye hota hai. Browser Mode me ye model (~150 MB) ek baar download hokar browser cache me save ho jata hai. Dusri baar se seedha chalega. Ye normal hai — bilkul YouTube app ke pehli baar cache hone jaisa.
+
+## Common Problems (FAQ)
+
+**Export button disabled hai?**
+Pehle video upload karo, phir ek template select karo. Dono hote hi button active ho jayega.
+
+**Live demo (GitHub Pages) pe export hoga?**
+Haan — **Browser Mode ON** karke export hoga, kyunki saara process browser me hi hota hai. Server Mode ke liye localhost/VPS chahiye.
+
+**iPhone pe export fail ho raha hai?**
+iPhone Safari me WebCodecs support kam hai. Android Chrome ya PC Chrome try karo, ya Server Mode use karo.
+
+**Captions me word galat sunai diya?**
+Browser Mode ka model chhota hota hai, kabhi-kabhi word galat sun leta hai. Server Mode (medium model) zyada sahi sunta hai. Galat word ko caption text box me theek bhi kar sakte ho.
+
+**Kya meri video server pe jati hai?**
+Browser Mode me **kabhi nahi** — video tumhare phone/PC me hi rehti hai. Server Mode me video sirf tumhare apne localhost server pe jati hai.
+
+**Watermark hai?**
+Nahi. Export bilkul saaf MP4 hota hai, koi logo/watermark nahi.
+
+**Kitna time lagta hai?**
+Short reels (10-30 sec) pe Browser Mode me 1-2 minute, Server Mode me usse kam. Pehli baar model download ka time extra lagega.
+
 ## License
 
 MIT — free to use, modify and remix. Font files keep their own licenses (mostly OFL/Google Fonts).
