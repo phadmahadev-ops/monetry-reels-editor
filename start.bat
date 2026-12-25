@@ -27,7 +27,7 @@ echo [Monetry] Installing Pillow...
 
 :startserver
 echo [Monetry] Starting editor on %URL%
-start "Monetry Reels Editor" cmd /k "%PY% export_server.py"
+start "Monetry Reels Editor" %PY% export_server.py
 timeout /t 3 /nobreak >nul
 start "" "%URL%"
 exit /b 0
