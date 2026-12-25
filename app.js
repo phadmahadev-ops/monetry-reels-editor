@@ -120,7 +120,7 @@ function renderTimedCaption(){
   for (var i=0;i<timedWords.length;i++){ if (timedWords[i].start <= t) idx = i; else break; }
   if (idx === lastTimedIdx) return true;
   lastTimedIdx = idx;
-  if (idx < 0){ captionText.innerHTML=''; secondLine.style.display='none'; return true; }
+  if (idx < 0) idx = 0; // pehle word se pehle bhi preview dikhe (blank stage na rahe)
   var slice = timedWords.slice(Math.max(0, idx-4), idx+1).map(function(x){ return x.w; });
   renderCaption(slice);
   return true;
@@ -222,8 +222,9 @@ function renderCaption(overrideSlice){
     heroSt.letterSpacing = t.trackingEm + 'em';
   }
   var sizePct = parseInt(sizeRange.value || '100', 10) / 100;
-  var base = 34 * sizePct;
-  var heroScale = t.heroScale || 1.28;
+  var base = 42 * sizePct;
+  var heroScale = t.heroScale || 1.32;
+  var motion = t.motionPreset || 'pop';
 
   if (roles.line){
     applyStyle(secondLine, roleStyle(roles.line));
@@ -454,6 +455,16 @@ function buildGalCard(t, idx){
   var label = document.createElement('div');
   label.className = 'gal-label';
   label.textContent = displayName(t) + (customStyles[t.id] ? ' ✎' : '');
+  label.title = 'Click to apply this template';
+  label.style.cursor = 'pointer';
+  label.addEventListener('click', function(e){
+    e.stopPropagation();
+    // Apply template styles silently
+    const et = effectiveTemplate(t);
+    if (et && current.id !== et.id) {
+      selectTemplate(et.id);
+    }
+  });
   card.appendChild(thumb); card.appendChild(label);
   card.addEventListener('click', function(){ selectTemplate(t.id); });
   return card;
@@ -776,35 +787,36 @@ function renderEditor(){
   var gradA = (t.gradient && t.gradient[0]) ? t.gradient[0].split(' ')[0] : col;
   var gradB = (t.gradient && t.gradient[t.gradient.length-1]) ? t.gradient[t.gradient.length-1].split(' ')[0] : '#F74AA9';
   editorPanel.innerHTML =
-    '<div class="ed-group"><div class="ed-title">Plain words</div>' +
-      '<div class="ed-row"><label>Font</label><select data-k="normalFace">' + faceOptions(nf) + '</select></div>' +
+    '<div class="ed-group"><div class="ed-title">🔤 Plain words</div>' +
+      '<div class="ed-row"><label>Font <span class="ed-font-tip">(Anek / Inter / Bebas)</span></label><select data-k="normalFace">' + faceOptions(nf) + '</select></div>' +
       '<div class="ed-row"><label>Color</label><input type="color" data-k="normalColor" value="' + esc(t.normalColor || '#FFFFFF') + '"/><small>Normal words</small></div>' +
       '<div class="ed-row"><label>Uppercase</label><input type="checkbox" data-k="normalUpper"' + (roles.normal && roles.normal.upper ? ' checked' : '') + '/></div>' +
     '</div>' +
-    '<div class="ed-group"><div class="ed-title">Hero word</div>' +
+    '<div class="ed-group"><div class="ed-title">👑 Hero word</div>' +
       '<div class="ed-row"><label>Font</label><select data-k="heroFace">' + faceOptions(hf) + '</select></div>' +
-      '<div class="ed-row"><label>Color</label><input type="color" data-k="color" value="' + esc(col) + '"/><small>Solid hero</small></div>' +
+      '<div class="ed-row"><label>Color</label><input type="color" data-k="color" value="' + esc(col) + '"/><small>Solid hero color</small></div>' +
       '<div class="ed-row"><label>Gradient</label><input type="checkbox" data-k="useGrad"' + (t.gradient && t.gradient.length ? ' checked' : '') + '/>' +
-        '<input type="color" data-k="gradA" value="' + esc(gradA) + '"/><input type="color" data-k="gradB" value="' + esc(gradB) + '"/></div>' +
+        '<input type="color" data-k="gradA" value="' + esc(gradA) + '"/><small>Start</small>' +
+        '<input type="color" data-k="gradB" value="' + esc(gradB) + '"/><small>End</small></div>' +
       '<div class="ed-row"><label>Effect</label><select data-k="textFx">' +
         ['shadow','glow','outline'].map(function(x){ return '<option value="' + x + '"' + ((t.textFx || 'shadow') === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') +
       '</select><input type="color" data-k="outlineColor" value="' + esc(t.outlineColor || '#111111') + '"/></div>' +
-      '<div class="ed-row"><label>Hero size</label><input type="range" min="90" max="190" data-k="heroScale" value="' + Math.round((t.heroScale || 1.28) * 100) + '"/><small>' + Math.round((t.heroScale || 1.28) * 100) + '%</small></div>' +
+      '<div class="ed-row"><label>Hero size</label><input type="range" min="80" max="200" data-k="heroScale" value="' + Math.round((t.heroScale || 1.32) * 100) + '"/><small>% of stage</small></div>' +
       '<div class="ed-row"><label>Uppercase</label><input type="checkbox" data-k="heroUpper"' + (roles.hero && roles.hero.upper ? ' checked' : '') + '/></div>' +
     '</div>' +
-    '<div class="ed-group"><div class="ed-title">Layout &amp; Behind / Front</div>' +
-      '<div class="ed-row"><label>Tracking</label><input type="range" min="-8" max="20" data-k="trackingEm" value="' + Math.round((t.trackingEm || 0) * 100) + '"/><small>' + ((t.trackingEm || 0) + 'em') + '</small></div>' +
-      '<div class="ed-row"><label>2 rows</label><input type="checkbox" data-k="stacked"' + (t.stacked ? ' checked' : '') + '/><small>Split plain / hero rows</small></div>' +
-      '<div class="ed-row"><label>Behind text</label><input type="text" data-k="behindText" placeholder="Big statement behind…" value="' + esc(t.behindText || '') + '"/></div>' +
-      '<div class="ed-row"><label>Behind color</label><input type="color" data-k="behindColor" value="' + esc(t.behindColor || '#A64AF7') + '"/>' +
-        '<input type="range" min="20" max="70" data-k="behindPos" value="' + (t.behindPos || 34) + '"/><small>pos</small></div>' +
-      '<div class="ed-row"><label>Behind size</label><input type="range" min="50" max="180" data-k="behindSize" value="' + (t.behindSize || 100) + '"/><small>' + (t.behindSize || 100) + '%</small></div>' +
+    '<div class="ed-group"><div class="ed-title">📐 Layout & Layout</div>' +
+      '<div class="ed-row"><label>Tracking</label><input type="range" min="-10" max="15" data-k="trackingEm" step="0.5" value="' + Math.round((t.trackingEm || 0) * 100) + '"/><small>em spacing</small></div>' +
+      '<div class="ed-row"><label>2 rows</label><input type="checkbox" data-k="stacked"' + (t.stacked ? ' checked' : '') + '/><small>Plain above / Hero below</small></div>' +
+      '<div class="ed-row"><label>Behind text</label><input type="text" data-k="behindText" placeholder="Big idea behind speaker…" value="' + esc(t.behindText || '') + '"/></div>' +
+      '<div class="ed-row"><label>Behind color</label><input type="color" data-k="behindColor" value="' + esc(t.behindColor || '#A64AF7') + '"/></div>' +
+      '<div class="ed-row"><label>Behind pos</label><input type="range" min="20" max="80" data-k="behindPos" value="' + (t.behindPos || 34) + '"/><small>% from top</small></div>' +
+      '<div class="ed-row"><label>Behind size</label><input type="range" min="50" max="180" data-k="behindSize" value="' + (t.behindSize || 100) + '"/><small>% of hero size</small></div>' +
     '</div>' +
     '<div class="ed-actions">' +
-      '<button type="button" class="btn" data-act="reset">↺ Reset template</button>' +
+      '<button type="button" class="btn" data-act="reset">↺ Reset to original</button>' +
       '<button type="button" class="btn primary" data-act="json">⬇ Template JSON</button>' +
     '</div>' +
-    '<p class="ed-saved">Local edits save automatically in this browser (localStorage) and are applied to MP4 export. For true person-masking, upload a clip with a clear subject — behind layer uses a translucent/blurred statement effect offline.</p>';
+    '<p class="ed-saved">Edits save in browser localStorage. ✎ mark shows on gallery cards. MP4 export uses your custom styles.</p>';
 }
 function applyEditorChange(k, val, el){
   if (!current) return;
@@ -865,6 +877,11 @@ editorPanel.addEventListener('click', function(e){
     exportStatus.textContent = 'Template reset ho gaya (original style).';
   }
   if (act === 'json') $('exportJsonBtn').click();
+});
+// Live preview: when editor changes, re-render caption immediately
+editorPanel.addEventListener('change input', function(e){
+  var k = e.target && e.target.dataset && e.target.dataset.k;
+  if (k) { renderCaption(); renderGrid(); }
 });
 editToggleBtn.addEventListener('click', function(){ editorOpen = !editorOpen; renderEditor(); });
 document.querySelectorAll('#captionModeBar button').forEach(function(b){
