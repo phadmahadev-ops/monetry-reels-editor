@@ -25,13 +25,21 @@ A sample video is bundled — open the editor and it loads automatically, captio
 
 ## Template Samples
 
-12 styles rendered live on the demo video — the full library has 430 templates:
+12 popular styles rendered on the sample portrait (`demo/sample-portrait.jpg`) — the full library has 430 templates:
 
 ![Template samples grid](demo/templates-grid.jpg)
 
+### Visual Template Menu (Sample Preview)
+
+Left panel me ab **Visual Menu** (default) milega — moonshot-style category rows (*For you, AI Edits, Real Estate, Viral formats, Spatial, Behind the Person, Playful, Multiline, Dynamic, Creators, Editorial, Neon & FX, Desi, Social, Speakers, Retro*) with 9:16 preview cards rendered on the sample image. Kisi bhi card pe click karte hi wo template stage par load ho jata hai. Purana text-only view **Compact** toggle se milta hai.
+
+- **Apna sample image badalne ke liye:** `demo/sample-portrait.jpg` ko apni 9:16 photo se replace karo — menu cards, stage sample preview aur README grid sab usi photo se render honge.
+- **🖼 Sample Photo** button: bina video upload kiye hi sample image par captions ka live preview dekho.
+- **🌐 Captions look like:** writing-style picker (English ABC, हिन्दी, मराठी, বাংলা, தமிழ், తెలుగు, ગુજરાતી, Kannada, Malayalam, Punjabi, Urdu + 20 Indian languages) — "Only the writing changes. Your words stay the same."
+
 ## Features
 
-- **430 caption templates** — glow, chrome, kinetic, behind-the-person, desi, editorial, neon, retro and more. Search with the search box (press `/`) or filter Popular / With Fonts.
+- **430 caption templates** — glow, chrome, kinetic, behind-the-person, desi, editorial, neon, retro and more. Visual category menu with sample-photo preview cards, plus search (`/`) and Popular / With Fonts filters.
 - **Proper speech sync** — upload a video, Whisper transcribes speech offline and every caption word pops exactly when it is spoken (Word-level timestamps, VAD silence detection).
 - **400+ fonts bundled** — Inter, Bebas Neue, Archivo Black, Poppins, Montserrat, Devanagari fonts (Anek, Poppins Devanagari, Hind, Mukta...) for Hindi + Hinglish captions.
 - **Realtime preview** — 9:16 vertical stage, live word-by-word pop animation, font-size and position sliders.
@@ -72,13 +80,14 @@ Two-Tone · Stamp Label · Dimension Story · Tailored Type · Pack Poster Itali
 ## Project Structure
 
 ```
-index.html          Studio UI (upload, stage, controls)
-app.js              Realtime caption engine + search + export client
-styles.css          Dark studio theme
+index.html          Studio UI (upload, stage, visual gallery, language picker)
+app.js              Realtime caption engine + visual menu + search + export client
+styles.css          Dark studio theme + moonshot-style sample gallery
 templates-data.js   430 templates (fonts, colors, gradients, motion)
+gallery-samples.js  Category tags + sample caption phrases for gallery cards
 fonts.css           400+ bundled web fonts (@font-face)
 fonts/              Font files (woff2 + export ttf subset)
-demo/               Sample raw video, synced result, frames, word timings
+demo/               Sample video, sample-portrait.jpg, templates-grid.jpg, timings
 export_server.py    Local server: static files + Whisper transcribe + MP4 render
 ```
 
@@ -129,7 +138,7 @@ Is editor ko apni website pe lagane ke 2 tarike hain:
 **Tarika 1 — Static hosting (Browser Mode), sabse easy:**
 1. Repo download karo (green **Code** button → Download ZIP).
 2. Hosting ke `public_html` me ek `editor` folder banao (ya subdomain `editor.monetry.in`).
-3. In files/folders ko upload kar do: `index.html`, `app.js`, `styles.css`, `fonts.css`, `templates-data.js`, `fonts/`, `demo/`.
+3. In files/folders ko upload kar do: `index.html`, `app.js`, `styles.css`, `fonts.css`, `templates-data.js`, `gallery-samples.js`, `fonts/`, `demo/`.
 4. Bas — `https://monetry.in/editor/` (ya tumhara subdomain) pe editor live ho jayega. Users mobile/PC se bina server ke use karenge.
 5. Dhyaan do: Browser Mode ke liye **HTTPS zaroori hai** (bina https ke Whisper/WebCodecs nahi chalte).
 

@@ -173,6 +173,12 @@ function renderCaption(overrideSlice){
     span.textContent = w;
     var isHero = (i === slice.length - 1);
     applyStyle(span, isHero ? heroSt : normalSt);
+    var sf = scriptFontFor(w);
+    if (sf){
+      span.style.fontFamily = sf;
+      span.style.fontWeight = isHero ? '800' : '700';
+      span.style.letterSpacing = '0';
+    }
     if (isHero){
       span.style.fontSize = Math.round(base * 1.28) + 'px';
       heroColorStyle(span, current);
@@ -204,6 +210,287 @@ function setPlaying(on){
   }
 }
 
+/* ---------- visual sample gallery (moonshot-style menu) ---------- */
+var galleryEl = $('gallery'), categoryChipsEl = $('categoryChips');
+var viewGalleryBtn = $('viewGalleryBtn'), viewListBtn = $('viewListBtn');
+var viewMode = 'gallery', activeCategory = 'all';
+var GAL_META = window.MONETRY_GALLERY || {};
+var SAMPLE_IMG = GAL_META.sampleImage || 'demo/sample-portrait.jpg';
+var GAL_CAT_MAP = GAL_META.categories || {};
+var GAL_PHRASE_MAP = GAL_META.phrases || {};
+var GAL_HERO_MAP = GAL_META.heroes || {};
+
+var GAL_PALETTES = [
+  {hero:'#F5E642', tag:'#F5E642', glow:'rgba(245,230,66,.5)'},
+  {hero:'#FF4D6D', tag:'#FF4D6D', glow:'rgba(255,77,109,.5)'},
+  {hero:'#A78BFA', tag:'#A78BFA', glow:'rgba(167,139,250,.55)'},
+  {hero:'#A8E34B', tag:'#A8E34B', glow:'rgba(168,227,75,.45)'},
+  {hero:'#00E5FF', tag:'#00E5FF', glow:'rgba(0,229,255,.5)'},
+  {hero:'#FFB224', tag:'#FFB224', glow:'rgba(255,178,36,.5)'},
+  {hero:'#FFFFFF', tag:'#FF3B3B', glow:'rgba(255,255,255,.4)'},
+  {hero:'#FF67E7', tag:'#FF67E7', glow:'rgba(255,103,231,.5)'}
+];
+var GAL_FONTS = ['bebas','archivo','tight','anton','black','kanitBlack','extended','italic',
+                 'serifBlack','script','caveat','poppinsItalic','slab','wide','note'];
+var GAL_PHRASES = [
+  ['CHAL','CHAND','PHERE','SAATH'], ['MAKE','IT','FUN'], ['BEST','IDEAS'],
+  ['NOBODY'], ['EXCUSES'], ['THE','TRUTH'], ['READ','THE','MARKET'],
+  ['8.7/10'], ['TURN','UP'], ['YOUR','TURN'], ['JUST','LIKE','THIS'],
+  ['BREAKOUT'], ['POWER'], ['TIME'], ['MONEY'], ['REAL','TALK'],
+  ['WATCH','THIS'], ['DONT','MISS'], ['LEARN','FAST'], ['FOCUS']
+];
+var GAL_CATEGORIES = [
+  {key:'aiedits',   title:'AI Edits',           sub:'AI built · 1 credit per minute'},
+  {key:'realestate',title:'Real Estate',        sub:'1 credit per minute', re:/estate|property|listing|price|million|home|house|realtor|lh|lh-/i},
+  {key:'viral',     title:'Viral formats',      sub:'1 credit per minute', re:/counter|number|stat|percent|figure|news|trend|viral|million|money|price|top|deal|₹|\b(8|10|30|100|25000)\b/i},
+  {key:'spatial',   title:'Spatial',            sub:'3D word placement', re:/spatial|3d|orbit|depth|perspective|dimension/i},
+  {key:'behind',    title:'Behind the Person',  sub:'1 credit per minute', re:/behind|person|portrait|split|frame|border|overlay|poster|mask|cutaway/i},
+  {key:'playful',   title:'Playful',            sub:'1 credit per minute', re:/play|fun|cursive|hand|note|caveat|bubble|sticker|comic|arcade|candy|pop|bounce|air|bass/i},
+  {key:'multiline', title:'Multiline',          sub:'1 credit per minute', re:/stack|line|multiline|align|row|column|block|tuck|corner|word|wrap|para/i},
+  {key:'dynamic',   title:'Dynamic',            sub:'1 credit per minute', re:/motion|kinetic|zoom|stretch|slant|shift|wipe|slide|glitch|shake|elastic|spring|wave/i},
+  {key:'creators',  title:'Creators',           sub:'Signature looks', re:/creator|signature|kumar|delhi|desi-bold|masala|masthead|solar/i},
+  {key:'editorial', title:'Editorial',          sub:'1 credit per minute', re:/editorial|serif|minimal|clean|classic|magazine|chapter|quote|luxury|mono|tailored|archive/i},
+  {key:'neon',      title:'Neon & FX',          sub:'2 credits per minute', re:/glow|neon|acid|chrome|laser|aurora|amber|ember|hologram|gradient|shine|metal|gold|silver|glass|afterglow/i},
+  {key:'desi',      title:'Desi',               sub:'Hinglish + Devanagari', re:/desi|hinglish|deva|hindi|masala|kumar|bollywood/i},
+  {key:'social',    title:'Social',             sub:'1 credit per minute', re:/social|like|comment|share|follow|tag|badge|label|stamp|pro|channel|news/i},
+  {key:'speakers',  title:'Speakers',           sub:'1 credit per minute', re:/speaker|talk|say|voice|shout|subtitle|caption|type|font|biz|lowerthird|podcast/i},
+  {key:'retro',     title:'Retro',              sub:'Throwback energy', re:/retro|vintage|old|胶片|film|80s|90s|tape|letterbox/i}
+];
+var GAL_CAT_ALIAS = {'fx':'neon', 'business':'speakers', 'contentaware':'behind', 'story':'creators'};
+function galCatOf(t){
+  var raw = GAL_CAT_MAP[t.id];
+  if (raw){
+    var key = GAL_CAT_ALIAS[raw] || raw;
+    if (GAL_CATEGORIES.some(function(c){ return c.key === key; })) return key;
+  }
+  var hay = (t.id + ' ' + (t.name||'') + ' ' + (t.desc||'')).toLowerCase();
+  if (/desi|hinglish|deva|hindi/.test(hay) && /desi|hinglish|deva|hindi/.test(t.id)) return 'desi';
+  for (var i=0;i<GAL_CATEGORIES.length;i++){
+    if (GAL_CATEGORIES[i].re && GAL_CATEGORIES[i].re.test(hay)) return GAL_CATEGORIES[i].key;
+  }
+  return 'creators';
+}
+
+function hashStr(s){
+  var h = 2166136261;
+  for (var i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+function galStyle(t, idx){
+  var h = hashStr(t.id);
+  var pal = (t.gradient && t.gradient.length) ? {hero:null, tag:'#F5E642', glow:'rgba(0,0,0,.4)', gradient:t.gradient}
+            : (t.color ? {hero:t.color, tag:t.color, glow:'rgba(0,0,0,.4)'} : GAL_PALETTES[h % GAL_PALETTES.length]);
+  var roles = tplRoles(t);
+  var heroFace = (roles.hero && roles.hero.face) ? roles.hero.face : GAL_FONTS[(h >> 3) % GAL_FONTS.length];
+  var rawPhrase = GAL_PHRASE_MAP[t.id] || GAL_PHRASES[(idx !== undefined ? idx : h) % GAL_PHRASES.length].join(' ');
+  var phrase = rawPhrase.trim().split(/\s+/);
+  var heroIdx = GAL_HERO_MAP[t.id];
+  if (heroIdx === undefined || heroIdx < 0 || heroIdx >= phrase.length) heroIdx = phrase.length - 1;
+  return {
+    phrase: phrase,
+    heroIdx: heroIdx,
+    pal: pal,
+    heroFace: heroFace,
+    normalFace: (roles.normal && roles.normal.face) ? roles.normal.face : 'inter',
+    layout: (h >> 5) % 7,
+    pos: 60 + ((h >> 9) % 3) * 7,
+    upper: !!(roles.hero && roles.hero.upper) || ((h >> 7) % 2 === 0)
+  };
+}
+function galWordEl(text, st, isHero, style, total){
+  var s = document.createElement('span');
+  s.className = 'gal-word';
+  s.textContent = text;
+  applyStyle(s, style);
+  var k = total >= 4 ? 0.74 : total === 3 ? 0.86 : 1;
+  var longest = text.length;
+  s.style.fontSize = Math.round((longest > 8 ? 11 : longest > 6 ? 13 : longest > 4 ? 16 : 19) * k) + 'px';
+  if (isHero){
+    s.style.fontSize = Math.round((longest > 8 ? 12 : longest > 6 ? 15 : longest > 4 ? 18 : 22) * k) + 'px';
+    if (st.pal.gradient && st.pal.gradient.length){
+      s.style.backgroundImage = 'linear-gradient(180deg,' + st.pal.gradient.join(',') + ')';
+      s.style.backgroundClip = 'text';
+      s.style.webkitBackgroundClip = 'text';
+      s.classList.add('grad-text');
+      s.style.color = 'transparent';
+    } else if (st.layout === 2){
+      s.style.background = st.pal.hero;
+      s.style.color = '#111';
+      s.style.padding = '2px 6px';
+      s.style.borderRadius = '4px';
+    } else if (st.layout === 5){
+      s.style.color = st.pal.hero;
+      s.style.webkitTextStroke = '1.2px ' + st.pal.hero;
+      s.style.textShadow = '0 0 14px ' + st.pal.glow;
+    } else if (st.layout === 6){
+      s.style.color = '#fff';
+      s.style.textShadow = '0 0 6px #fff, 0 0 16px ' + st.pal.hero + ', 0 0 28px ' + st.pal.hero;
+    } else {
+      s.style.color = st.pal.hero;
+      if (st.pal.glow) s.style.textShadow = '0 2px 8px rgba(0,0,0,.8), 0 0 14px ' + st.pal.glow;
+    }
+  } else {
+    s.style.color = '#fff';
+    if (st.layout === 4){
+      s.style.fontSize = '11px';
+      s.style.letterSpacing = '.14em';
+    }
+  }
+  return s;
+}
+function buildGalCard(t, idx){
+  var st = galStyle(t, idx);
+  var card = document.createElement('button');
+  card.className = 'gal-card' + (current && current.id === t.id ? ' selected' : '');
+  card.type = 'button';
+  card.dataset.id = t.id;
+  card.title = displayName(t) + ' · ' + t.id;
+
+  var thumb = document.createElement('div');
+  thumb.className = 'gal-thumb';
+  var img = document.createElement('img');
+  img.src = SAMPLE_IMG; img.alt = 'Sample preview'; img.loading = 'lazy';
+  var scrim = document.createElement('div');
+  scrim.className = 'gal-scrim';
+  thumb.appendChild(img); thumb.appendChild(scrim);
+  if (t.popular || t.badge === 'popular'){
+    var pro = document.createElement('span');
+    pro.className = 'gal-pro'; pro.textContent = 'PRO';
+    thumb.appendChild(pro);
+  }
+
+  var cap = document.createElement('div');
+  cap.className = 'gal-caption';
+  cap.style.top = st.pos + '%';
+  var heroStyle = roleStyle(rolesHero(t));
+  var normalStyle = roleStyle(rolesNormal(t));
+  var phrase = st.phrase.map(function(w){ return st.upper ? w.toUpperCase() : w; });
+  var heroIdx = st.heroIdx;
+  if (st.layout === 0 || st.layout === 3){
+    var tag = document.createElement('div');
+    tag.className = 'gal-tag';
+    tag.textContent = st.layout === 0 ? 'MONETRY' : (phrase[0] || 'TRUTH');
+    cap.appendChild(tag);
+    if (st.layout === 3 && heroIdx > 0){ phrase.shift(); heroIdx--; }
+  } else if (st.layout === 4){
+    var rule = document.createElement('span');
+    rule.className = 'gal-rule';
+    cap.appendChild(rule);
+  }
+  heroIdx = Math.max(0, Math.min(phrase.length - 1, heroIdx));
+  phrase.forEach(function(w, i){
+    cap.appendChild(galWordEl(w, st, i === heroIdx, i === heroIdx ? heroStyle : normalStyle, phrase.length));
+  });
+  thumb.appendChild(cap);
+
+  var label = document.createElement('div');
+  label.className = 'gal-label';
+  label.textContent = displayName(t);
+  card.appendChild(thumb); card.appendChild(label);
+  card.addEventListener('click', function(){ selectTemplate(t.id); });
+  return card;
+}
+function rolesHero(t){ return tplRoles(t).hero || {face:GAL_FONTS[hashStr(t.id) % GAL_FONTS.length], upper:true}; }
+function rolesNormal(t){ return tplRoles(t).normal || {face:'inter', upper:false}; }
+
+function galSection(title, sub, list, catKey, showSeeAll, limit){
+  if (!list.length) return null;
+  var sec = document.createElement('section');
+  sec.className = 'gal-section';
+  var head = document.createElement('div');
+  head.className = 'gal-section-head';
+  var h = document.createElement('div');
+  h.innerHTML = '<span class="gal-section-title">' + esc(title) + '</span>' +
+                '<span class="gal-section-sub">' + esc(sub || (list.length + ' templates')) + '</span>';
+  head.appendChild(h);
+  if (showSeeAll){
+    var all = document.createElement('button');
+    all.type = 'button'; all.className = 'gal-see-all'; all.textContent = 'See all ›';
+    all.addEventListener('click', function(){ setCategory(catKey || 'all'); });
+    head.appendChild(all);
+  }
+  sec.appendChild(head);
+  var strip = document.createElement('div');
+  strip.className = 'gal-strip';
+  list.slice(0, limit || 24).forEach(function(t, i){ strip.appendChild(buildGalCard(t, i)); });
+  sec.appendChild(strip);
+  return sec;
+}
+function setCategory(key){
+  activeCategory = key;
+  renderGallery();
+  categoryChipsEl.querySelectorAll('.cat-chip').forEach(function(c){
+    c.classList.toggle('active', c.dataset.cat === key);
+  });
+}
+function renderGallery(){
+  var q = (searchEl.value || '').trim().toLowerCase();
+  var list = filtered();
+  countEl.textContent = list.length + ' templates';
+
+  // chips
+  categoryChipsEl.innerHTML = '';
+  var chipDefs = [{key:'all', label:'For you'}].concat(
+    GAL_CATEGORIES.map(function(c){ return {key:c.key, label:c.title}; }),
+    [{key:'popular', label:'★ Popular'}, {key:'all-styles', label:'All 430'}]
+  );
+  chipDefs.forEach(function(ch){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'cat-chip' + (activeCategory === ch.key ? ' active' : '');
+    b.dataset.cat = ch.key; b.textContent = ch.label;
+    b.addEventListener('click', function(){ setCategory(ch.key); });
+    categoryChipsEl.appendChild(b);
+  });
+
+  galleryEl.innerHTML = '';
+  var note = document.createElement('p');
+  note.className = 'gallery-samples-note';
+  note.textContent = 'Sample previews rendered on your photo (' + SAMPLE_IMG + ') · click any card to use the template';
+  galleryEl.appendChild(note);
+
+  if (q || filterMode !== 'all' || activeCategory === 'popular' || activeCategory === 'all-styles'){
+    var title = q ? 'Results for “' + searchEl.value.trim() + '”'
+               : filterMode === 'popular' ? '★ Popular'
+               : activeCategory === 'popular' ? '★ Popular templates'
+               : 'All 430 templates (A–Z)';
+    var subList = (activeCategory === 'all-styles' && !q && filterMode === 'all')
+      ? allTemplates.slice().sort(function(a,b){ return a.id.localeCompare(b.id); })
+      : (activeCategory === 'popular' ? popular : list);
+    var s = galSection(title, subList.length + ' templates', subList, null, false, subList.length);
+    if (s) galleryEl.appendChild(s);
+    else galleryEl.innerHTML += '<p class="empty-note">Koi template nahi mila.</p>';
+    return;
+  }
+
+  var popular = allTemplates.filter(function(t){ return t.popular || t.badge === 'popular'; });
+  if (activeCategory === 'all'){
+    var sec0 = galSection('For you', '12 styles · sample preview', popular, 'popular', true);
+    if (sec0) galleryEl.appendChild(sec0);
+  }
+  GAL_CATEGORIES.forEach(function(c){
+    if (activeCategory !== 'all' && activeCategory !== c.key) return;
+    var matched = allTemplates.filter(function(t){
+      if (activeCategory === c.key) return galCatOf(t) === c.key;
+      if (popular.indexOf(t) !== -1) return false;
+      return galCatOf(t) === c.key;
+    });
+    var sec = galSection(c.title, c.sub, matched, c.key, activeCategory === 'all', activeCategory === 'all' ? 24 : matched.length);
+    if (sec) galleryEl.appendChild(sec);
+  });
+}
+
+function setView(mode){
+  viewMode = mode;
+  viewGalleryBtn.classList.toggle('active', mode === 'gallery');
+  viewListBtn.classList.toggle('active', mode === 'list');
+  galleryEl.hidden = mode !== 'gallery';
+  categoryChipsEl.hidden = mode !== 'gallery';
+  grid.hidden = mode !== 'list';
+  if (mode === 'gallery') renderGallery(); else renderGrid();
+}
+viewGalleryBtn.addEventListener('click', function(){ setView('gallery'); });
+viewListBtn.addEventListener('click', function(){ setView('list'); });
+
 /* ---------- template list ---------- */
 function filtered(){
   var q = (searchEl.value || '').trim().toLowerCase();
@@ -217,6 +504,7 @@ function filtered(){
 }
 
 function renderGrid(){
+  if (viewMode === 'gallery'){ renderGallery(); return; }
   var list = filtered();
   countEl.textContent = list.length + ' templates';
   var frag = document.createDocumentFragment();
@@ -350,6 +638,115 @@ sampleText.addEventListener('input', function(){
     if (playing) setPlaying(true);
   }
   renderCaption();
+});
+
+/* ---------- Captions look like (writing style / language picker) ---------- */
+var LANGS = [
+  {id:'abc', native:'abc', label:'English letters (ABC) · any language, Hinglish too', suggested:true, sample:'Ye template bilkul viral ready hai doston'},
+  {id:'hi', native:'मेरा नया वीडियो', label:'Hindi', suggested:true, sample:'ये टेम्पलेट बिल्कुल वायरल है दोस्तों'},
+  {id:'mr', native:'माझं नवीन व्हिडिओ', label:'Marathi', suggested:true, sample:'हे टेम्पलेट खूप वायरल आहे'},
+  {id:'ur', native:'میرا نیا ویڈیو', label:'Urdu', suggested:true, sample:'یہ ٹیمپلیٹ بالکل وائرل ہے'},
+  {id:'gu', native:'મારું નવું વિડિઓ', label:'Gujarati', suggested:true, sample:'આ ટેમ્પલેટ એકદમ વાયરલ છે'},
+  {id:'kn', native:'ನನ್ನ ಹೊಸ ವೀಡಿಯೋ', label:'Kannada', suggested:true, sample:'ಈ ಟೆಂಪ್ಲೇಟ್ ಖಂಡಿತ ವೈರಲ್ ಆಗುತ್ತದೆ'},
+  {id:'bn', native:'আমার নতুন ভিডিও', label:'Bengali', sample:'এই টেমপ্লেটটি একদম ভাইরাল হবে'},
+  {id:'ta', native:'எனது புதிய வீடியோ', label:'Tamil', sample:'இந்த டெம்பிளேட் நிச்சயம் வைரலாகும்'},
+  {id:'te', native:'నా కొత్త వీడియో', label:'Telugu', sample:'ఈ టెంప్లేట్ ఖచ్చితంగా వైరల్ అవుతుంది'},
+  {id:'ml', native:'എന്റെ പുതിയ വീഡിയോ', label:'Malayalam', sample:'ഈ ടെംപ്ലേറ്റ് തീർച്ചയായും വൈറൽ ആകും'},
+  {id:'or', native:'ମୋର ନୂଆ ଭିଡିଓ', label:'Odia', sample:'ଏହି ଟେମ୍ପଲେଟ୍ ନିଶ୍ଚିତ ଭାଇରାଲ୍ ହେବ'},
+  {id:'as', native:'মোৰ নতুন ভিডিঅ’', label:'Assamese', sample:'এই টেমপ্লেটটো একদম ভাইৰেল হ’ব'},
+  {id:'pa', native:'ਮੇਰਾ ਨਵਾਂ ਵੀਡੀਓ', label:'Punjabi', sample:'ਇਹ ਟੈਂਪਲੇਟ ਬਿਲਕੁਲ ਵਾਇਰਲ ਹੋਵੇਗਾ'},
+  {id:'mai', native:'मम नूतन वीडियो', label:'Maithili', sample:'एह टेम्पलेट बिल्कुल वायरल जाइत अछि'},
+  {id:'ne', native:'मेरो नयाँ भिडियो', label:'Nepali', sample:'यो टेम्पलेट एकदम भाइरल हुन्छ'},
+  {id:'sa', native:'मम नवीनम् वीडियो', label:'Sanskrit', sample:'इदं रूपं अतिवायरलं भवति'},
+  {id:'kok', native:'माजे नवे व्हिडियो', label:'Konkani', sample:'हे टेम्पलेट खूप वायरल होयता'},
+  {id:'sat', native:'ᱤᱧᱟᱜ ᱱᱟᱣᱟ ᱵᱷᱤᱰᱤᱭᱳ', label:'Santali', sample:'ᱱᱚᱣᱟ ᱴᱮᱢᱯᱞᱮᱴ ᱟᱹᱰᱤ ᱵᱷᱟᱭᱨᱟᱞ ᱦᱚᱱᱟ'},
+  {id:'brx', native:'आँग नौआ वीडियो', label:'Bodo', sample:'एह टेम्पलेटा खास बायरल हागोनां'},
+  {id:'doi', native:'मेरा नौआँ वीडियो', label:'Dogri', sample:'इह टेम्पलेट बिल्कुल वायरल होगा'},
+  {id:'sd', native:'منهنجو نئون وڊيو', label:'Sindhi', sample:'هي ٽيمپليٽ بلڪل وائرل ٿيندو'},
+  {id:'ks', native:'میرا نیا ویڈیو', label:'Kashmiri', sample:'یہ ٹیمپلیٹ بالکل وائرل گۆٔ'},
+  {id:'mni', native:'ঙাইগী নহা ভিডিঅ’', label:'Manipuri', sample:'asi template a khudingmak viral oigan'},
+  {id:'en', native:'my new video', label:'English', sample:'This template is viral ready'}
+];
+var SCRIPT_FONTS = [
+  {re:/[\u0900-\u097F]/, font:"'Anek Devanagari','Hind','Mukta',sans-serif"},
+  {re:/[\u0980-\u09FF]/, font:"'Anek Bangla',sans-serif"},
+  {re:/[\u0A80-\u0AFF]/, font:"'Anek Gujarati',sans-serif"},
+  {re:/[\u0A00-\u0A7F]/, font:"'Anek Gurmukhi',sans-serif"},
+  {re:/[\u0B00-\u0B7F]/, font:"'Anek Odia',sans-serif"},
+  {re:/[\u0B80-\u0BFF]/, font:"'Anek Tamil',sans-serif"},
+  {re:/[\u0C00-\u0C7F]/, font:"'Anek Telugu',sans-serif"},
+  {re:/[\u0C80-\u0CFF]/, font:"'Anek Kannada',sans-serif"},
+  {re:/[\u0D00-\u0D7F]/, font:"'Anek Malayalam',sans-serif"},
+  {re:/[\u0600-\u06FF]/, font:"'Noto Naskh Arabic','Anek Devanagari',serif"}
+];
+function scriptFontFor(text){
+  for (var i=0;i<SCRIPT_FONTS.length;i++){ if (SCRIPT_FONTS[i].re.test(text)) return SCRIPT_FONTS[i].font; }
+  return null;
+}
+var currentLang = LANGS[0];
+var langModal = $('langModal'), langList = $('langList'), langSearch = $('langSearch'), langBtn = $('langBtn');
+function renderLangList(){
+  var q = (langSearch.value || '').trim().toLowerCase();
+  langList.innerHTML = '';
+  function buildGroup(title, items){
+    if (!items.length) return;
+    var wrap = document.createElement('div');
+    var h = document.createElement('p');
+    h.className = 'lang-group-title'; h.textContent = title;
+    wrap.appendChild(h);
+    var grid = document.createElement('div');
+    grid.className = 'lang-grid';
+    items.forEach(function(l){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lang-item' + (currentLang.id === l.id ? ' selected' : '');
+      var badge = document.createElement('span');
+      badge.className = 'lang-script'; badge.textContent = l.id === 'abc' ? 'abc' : l.native.slice(0, 2);
+      var meta = document.createElement('span');
+      meta.className = 'lang-meta';
+      var n = document.createElement('span'); n.className = 'lang-native'; n.textContent = l.native;
+      var lb = document.createElement('span'); lb.className = 'lang-label'; lb.textContent = l.label;
+      meta.appendChild(n); meta.appendChild(lb);
+      b.appendChild(badge); b.appendChild(meta);
+      if (currentLang.id === l.id){
+        var ck = document.createElement('span'); ck.className = 'lang-check'; ck.textContent = '✓';
+        b.appendChild(ck);
+      }
+      b.addEventListener('click', function(){ selectLang(l); });
+      grid.appendChild(b);
+    });
+    wrap.appendChild(grid);
+    langList.appendChild(wrap);
+  }
+  var match = function(l){ return !q || (l.native + ' ' + l.label + ' ' + l.id).toLowerCase().indexOf(q) !== -1; };
+  buildGroup('SUGGESTED FOR YOU', LANGS.filter(function(l){ return l.suggested && match(l); }));
+  buildGroup('INDIAN LANGUAGES', LANGS.filter(function(l){ return !l.suggested && l.id !== 'en' && match(l); }));
+  buildGroup('OTHER', LANGS.filter(function(l){ return l.id === 'en' && match(l); }));
+}
+function selectLang(l){
+  currentLang = l;
+  langBtn.textContent = '🌐 Captions look like: ' + l.label.split('·')[0].trim();
+  timedWords = null; timedText = ''; lastTimedIdx = -999;
+  sampleText.value = l.sample;
+  wordIdx = 0;
+  renderCaption();
+  exportStatus.textContent = 'Writing style: ' + l.label + ' — caption preview updated (upload video for auto speech sync).';
+  renderLangList();
+  langModal.hidden = true;
+}
+langBtn.addEventListener('click', function(){ langSearch.value = ''; renderLangList(); langModal.hidden = false; });
+$('langCloseBtn').addEventListener('click', function(){ langModal.hidden = true; });
+langModal.addEventListener('click', function(e){ if (e.target === langModal) langModal.hidden = true; });
+langSearch.addEventListener('input', renderLangList);
+
+$('samplePhotoBtn').addEventListener('click', function(){
+  videoEl.pause();
+  videoEl.removeAttribute('src');
+  videoEl.load();
+  stageEl.classList.remove('has-video');
+  exportBtn.disabled = true;
+  exportStatus.textContent = 'Sample photo preview ON — apna video upload karo to speech auto-sync aur MP4 export hoga.';
+  if (!playing) setPlaying(true); else renderCaption();
 });
 
 $('exportJsonBtn').addEventListener('click', function(){

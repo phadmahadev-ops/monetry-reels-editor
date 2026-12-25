@@ -18,6 +18,7 @@
   </div>
   <div class="top-actions">
     <a class="btn ghost" href="https://monetry.in" target="_blank">monetry.in ↗</a>
+    <button id="langBtn" class="btn ghost" type="button">🌐 Captions look like: English</button>
     <label class="btn ghost" for="videoInput">⬆ Upload Video</label>
     <input id="videoInput" type="file" accept="video/*" hidden/>
     <button id="browserModeBtn" class="btn ghost" type="button">🌐 Browser: OFF</button>
@@ -39,21 +40,27 @@
       <button class="tab" data-filter="popular">★ Popular</button>
       <button class="tab" data-filter="roles">With Fonts</button>
     </div>
-    <div id="tplGrid" class="tpl-grid"></div>
+    <div class="view-bar">
+      <button id="viewGalleryBtn" class="view-btn active" type="button">▦ Visual Menu</button>
+      <button id="viewListBtn" class="view-btn" type="button">☰ Compact</button>
+    </div>
+    <div id="categoryChips" class="category-chips"></div>
+    <div id="gallery" class="gallery"></div>
+    <div id="tplGrid" class="tpl-grid" hidden></div>
   </aside>
 
   <!-- CENTER: stage -->
   <section class="stage-wrap">
     <div class="stage-toolbar">
       <button id="playBtn" class="btn primary">▶ Preview captions</button>
+      <button id="samplePhotoBtn" class="btn ghost" type="button">🖼 Sample Photo</button>
       <span id="nowPlaying" class="now-playing">No template selected</span>
     </div>
 
     <div id="stage" class="stage">
       <video id="video" playsinline loop muted></video>
       <div id="stageEmpty" class="stage-empty">
-        <div class="demo-word">Aa</div>
-        <p>Upload a video (optional)<br/>caption preview works without it</p>
+        <p>Sample photo preview · upload your video to replace it</p>
       </div>
       <div id="captionBox" class="caption-box">
         <div id="secondLine" class="second-line"></div>
@@ -83,7 +90,20 @@
   </aside>
 </main>
 
+<div id="langModal" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="langModalTitle">
+    <div class="modal-head">
+      <h3 id="langModalTitle">Captions look like</h3>
+      <button id="langCloseBtn" class="modal-close" type="button" aria-label="Close">×</button>
+    </div>
+    <input id="langSearch" class="search" type="search" placeholder="Search languages"/>
+    <div id="langList" class="lang-list"></div>
+    <p class="modal-foot">Only the writing changes. Your words stay the same.</p>
+  </div>
+</div>
+
 <script src="templates-data.js"></script>
+<script src="gallery-samples.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
