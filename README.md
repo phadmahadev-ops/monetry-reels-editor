@@ -37,12 +37,23 @@ Left panel me ab **Visual Menu** (default) milega — moonshot-style category ro
 - **🖼 Sample Photo** button: bina video upload kiye hi sample image par captions ka live preview dekho.
 - **🌐 Captions look like:** writing-style picker (English ABC, Hinglish, हिन्दी, मराठी, বাংলা, தமிழ், తెలుగు, ગુજરાતી, Kannada, Malayalam, Punjabi, Urdu, Santali… all 23 Indian languages) with matched Anek / Noto script fonts — "Only the writing changes. Your words stay the same."
 
+### Local Template Editing (Video jaisa control, 100% offline)
+
+Right panel me **✎ Edit** kholo aur kisi bhi template ko apni tarah customize karo:
+
+- **Plain words / Hero word:** 57 bundled fonts, alag-alag colors, gradient (2 stops), uppercase, hero size, tracking, shadow / glow / outline effect.
+- **2-row stack:** plain words upar, hero word neeche — bilkul stacked talking-head reels ki tarah.
+- **Behind / Front layer:** bada "Behind" statement + smaller word-synced "Front" captions; **⇅ Front/Behind** se layer swap karo. (Offline mode me AI person-masking nahi hota — behind layer translucent/blurred statement effect se render hota hai.)
+- **All / Line / Words** mode bar: ek saath poora caption, sirf current line, ya sirf hero word preview karo.
+- **Word timeline:** har word ka chip (Whisper timings ke saath seconds bhi) — click se us word par seek, double-click se word edit, `×` se word remove. "Edit words, not a timeline."
+- **Auto-save + MP4:** local edits browser `localStorage` me save hote hain, gallery cards par `✎` mark dikhta hai, **Template JSON** se export hota hai, aur localhost / browser MP4 export me wahi custom style burn hota hai. **↺ Reset template** se original wapas milta hai.
+
 ## Features
 
 - **430 caption templates** — glow, chrome, kinetic, behind-the-person, desi, editorial, neon, retro and more. Visual category menu with sample-photo preview cards, plus search (`/`) and Popular / With Fonts filters.
 - **Proper speech sync** — upload a video, Whisper transcribes speech offline and every caption word pops exactly when it is spoken (Word-level timestamps, VAD silence detection).
 - **400+ fonts bundled** — Inter, Bebas Neue, Archivo Black, Poppins, Montserrat, Devanagari fonts (Anek, Poppins Devanagari, Hind, Mukta...) for Hindi + Hinglish captions.
-- **Realtime preview** — 9:16 vertical stage, live word-by-word pop animation, font-size and position sliders.
+- **Realtime preview + local template editor** — 9:16 vertical stage, word-by-word pop animation, All/Line/Words & Front/Behind layers, word timeline, font/color/gradient/glow/stack editor, size and position sliders.
 - **MP4 export** — H.264 + AAC, exact original duration, original audio preserved, hero-word gradient/emphasis colors burned in via ffmpeg. No watermark.
 - **Hinglish ready** — Devanagari speech is auto-romanized for punchy Hinglish captions.
 - **100% offline & private** — everything runs on your machine via the local server. Your videos never leave your computer.

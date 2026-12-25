@@ -54,6 +54,12 @@
     <div class="stage-toolbar">
       <button id="playBtn" class="btn primary">▶ Preview captions</button>
       <button id="samplePhotoBtn" class="btn ghost" type="button">🖼 Sample Photo</button>
+      <div class="seg" id="captionModeBar" title="Caption edit mode">
+        <button type="button" data-mode="all" class="active">All</button>
+        <button type="button" data-mode="line">Line</button>
+        <button type="button" data-mode="words">Words</button>
+      </div>
+      <button id="layerBtn" class="btn ghost" type="button" title="Swap front / behind caption layer">⇅ Front</button>
       <span id="nowPlaying" class="now-playing">No template selected</span>
     </div>
 
@@ -62,10 +68,12 @@
       <div id="stageEmpty" class="stage-empty">
         <p>Sample photo preview · upload your video to replace it</p>
       </div>
+      <div id="behindBox" class="behind-box" hidden></div>
       <div id="captionBox" class="caption-box">
         <div id="secondLine" class="second-line"></div>
         <div id="captionText" class="caption-text"></div>
       </div>
+      <div id="stageBadge" class="stage-badge">FRONT</div>
     </div>
 
     <div class="controls card">
@@ -80,13 +88,24 @@
       </label>
       <label class="ctl check"><input id="popAnim" type="checkbox" checked/> Pop animation</label>
     </div>
+    <div class="timeline card">
+      <div class="timeline-head">
+        <span>WORD TIMELINE <b id="wordCount">0</b></span>
+        <span class="timeline-hint">Click word = seek · double-click = edit · × = remove</span>
+      </div>
+      <div id="wordTimeline" class="word-timeline"></div>
+    </div>
     <p id="exportStatus" class="export-status"></p>
   </section>
 
   <!-- RIGHT: details -->
   <aside class="panel right">
-    <div class="panel-head"><h2>Template</h2></div>
+    <div class="panel-head">
+      <h2>Template</h2>
+      <button id="editToggleBtn" class="btn ghost btn-sm" type="button">✎ Edit</button>
+    </div>
     <div id="details" class="details"></div>
+    <div id="editorPanel" class="editor-panel" hidden></div>
   </aside>
 </main>
 

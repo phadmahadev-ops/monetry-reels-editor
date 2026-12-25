@@ -271,10 +271,18 @@ def render_job(job_id, in_path, params):
         size_pct = float(params.get('sizePct') or 100) / 100.0
         pos_pct = float(params.get('positionYPct') or 72) / 100.0
         base_px = int(48 * size_pct)
-        hero_px = int(base_px * 1.28)
+        hero_scale = float(params.get('heroScale') or 1.28)
+        hero_px = int(base_px * hero_scale)
         line_px = int(base_px * 0.45)
         hero_color = params.get('color')
+        normal_color = params.get('normalColor')
         gradient = params.get('gradient') or []
+        behind_text = (params.get('behindText') or '').strip()
+        behind_color = params.get('behindColor') or '#A64AF7'
+        behind_pos = float(params.get('behindPos') or 34) / 100.0
+        behind_scale = float(params.get('behindSize') or 100) / 100.0
+        stacked = bool(params.get('stacked'))
+        text_fx = params.get('textFx') or 'shadow'
         total_frames = max(1, int(duration * fps))
 
         out_path = os.path.join(JOBS_DIR, job_id + '.mp4')
@@ -308,6 +316,22 @@ def render_job(job_id, in_path, params):
                 if len(raw) < frame_bytes:
                     break
                 img = Image.frombytes('RGB', (W, H), raw)
+                draw = ImageDraw.Draw(img, 'RGBA')
+                # ---- behind statement layer (moonshot-style FRONT / BEHIND) ----
+                if behind_text:
+                    bf = pil_font(resolve_font('Archivo Black', 400, 'normal'), max(18, int(56 * behind_scale)))
+                    bb = draw.textbbox((0, 0), behind_text, font=bf)
+                    bw = bb[2] - bb[0]
+                    if bw > W * 0.94:
+                        bf = pil_font(resolve_font('Archivo Black', 400, 'normal'), max(18, int(56 * behind_scale * (W * 0.94) / bw)))
+                        bb = draw.textbbox((0, 0), behind_text, font=bf)
+                        bw = bb[2] - bb[0]
+                    try:
+                        bcol = hex2rgb(behind_color)
+                    except Exception:
+                        bcol = (166, 74, 247)
+                    draw.text(((W - bw) / 2, H * behind_pos - (bb[3] - bb[1]) / 2),
+                              behind_text, font=bf, fill=bcol + (185,))
                 # ---- captions (proper sync: wordTimings from Whisper, else fixed cycle) ----
                 timings = params.get('wordTimings') or []
                 cap_words = None
@@ -358,8 +382,12 @@ def render_job(job_id, in_path, params):
                     x = (W - total_w) / 2
                     cy = H * pos_pct
                     # centered vertically: baseline approx
-                    y_plain = cy - base_px * 0.55
-                    y_hero = cy - hero_px * 0.55
+                    if stacked and plain_txt:
+                        y_plain = cy - base_px * 1.55
+                        y_hero = cy - hero_px * 0.25
+                    else:
+                        y_plain = cy - base_px * 0.55
+                        y_hero = cy - hero_px * 0.55
                     if line and params.get('lineLabel'):
                         lfont = pil_font(line['path'], line_px)
                         ltrack = (line['tracking'] or 0) * line_px
@@ -367,13 +395,27 @@ def render_job(job_id, in_path, params):
                         lw = tracked_width(draw, ltxt, lfont, ltrack)
                         draw_tracked(draw, ((W-lw)/2, y_plain - line_px * 1.5), ltxt, lfont,
                                      (255,255,255,235), ltrack)
+                    try:
+                        ncol = hex2rgb(normal_color) + (255,) if normal_color else (255,255,255,255)
+                    except Exception:
+                        ncol = (255,255,255,255)
                     if plain_txt:
-                        draw_tracked(draw, (x, y_plain), plain_txt, nfont, (255,255,255,255), ntrack)
-                        x += pw + gap
-                    # hero with outline + gradient/solid
-                    hx = x
+                        px_plain = (W - pw) / 2 if stacked else x
+                        draw_tracked(draw, (px_plain, y_plain), plain_txt, nfont, ncol, ntrack)
+                        if not stacked:
+                            x += pw + gap
+                    # hero with outline / glow + gradient/solid
+                    hx = (W - hw) / 2 if (stacked and plain_txt) else x
                     # outline pass (dark) for readability
                     draw_tracked(draw, (hx, y_hero), hero_txt, hfont, (0,0,0,200), htrack)
+                    if text_fx == 'glow':
+                        try:
+                            gcol = hex2rgb(hero_color or (gradient[0].split()[0] if gradient else '#A78BFA')) + (70,)
+                        except Exception:
+                            gcol = (167,139,250,70)
+                        for off in (-3, 3):
+                            draw_tracked(draw, (hx + off, y_hero), hero_txt, hfont, gcol, htrack)
+                            draw_tracked(draw, (hx, y_hero + off), hero_txt, hfont, gcol, htrack)
                     if gradient:
                         mask = Image.new('L', (W, H), 0)
                         mdraw = ImageDraw.Draw(mask)
