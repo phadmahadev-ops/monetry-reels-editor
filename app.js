@@ -22,10 +22,66 @@ var captionMode = 'all', frontMode = 'front', editorOpen = false;
 var CUSTOM_KEY = 'monetry_custom_templates';
 var customStyles = {};
 try { customStyles = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}') || {}; } catch(e) { customStyles = {}; }
+/* Deterministic signature style for templates that ship without explicit
+   color/roles data — so every template renders visually distinct on the
+   video preview (mirrors the sample-gallery palette logic). */
+var SIG_FACE_KEYS = ['bebas','archivo','tight','anton','black','kanitBlack','extended','italic','serifBlack','script','caveat','poppinsItalic','slab','wide','note'];
+function sigHash(id){
+  var h = 2166136261, i;
+  for (i=0;i<id.length;i++){ h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+function sigFaceFor(id){
+  var low = String(id || '').toLowerCase();
+  if (/italic/.test(low)) return 'italic';
+  if (/script|cursive|hand|note|caveat/.test(low)) return 'caveat';
+  if (/serif|editorial|classic|book|elegant/.test(low)) return 'serifBlack';
+  if (/slab|poster|bold|black|big|heavy/.test(low)) return 'slab';
+  if (/neon|glow|chrome|acid|laser|extend/.test(low)) return 'extended';
+  if (/tall|condensed|wide|stretch/.test(low)) return 'wide';
+  if (/play|fun|pop|bubble|comic/.test(low)) return 'poppinsItalic';
+  return null;
+}
+function signatureStyle(tpl){
+  if (!tpl) return null;
+  var h = sigHash(tpl.id || 'default');
+  var fx = h % 8;
+  var hf = sigFaceFor(tpl.id) || SIG_FACE_KEYS[h % SIG_FACE_KEYS.length];
+  var nf = sigFaceFor(tpl.id) || SIG_FACE_KEYS[(h>>3) % SIG_FACE_KEYS.length];
+  if (nf === hf) nf = SIG_FACE_KEYS[(h>>3) % SIG_FACE_KEYS.length];
+  var roles = {
+    normal:{face:nf, upper:(h>>4)%2===0},
+    hero:{face:hf, upper:true}
+  };
+  var out = {roles:roles, normalColor:'#FFFFFF', textFx:'shadow', outlineColor:'#111111'};
+  if (fx === 0){ out.color = '#F5E642'; }
+  else if (fx === 1){ out.gradient = ['#A64AF7 0%', '#F74AA9 100%']; }
+  else if (fx === 2){ out.color = '#FF4D6D'; out.textFx = 'glow'; }
+  else if (fx === 3){ out.color = '#00E5FF'; out.textFx = 'outline'; }
+  else if (fx === 4){ out.gradient = [((h&1)?'#FFB224':'#00E5FF') + ' 0%', '#A64AF7 100%']; }
+  else if (fx === 5){ out.color = '#A78BFA'; out.textFx = 'glow'; }
+  else if (fx === 6){ out.color = '#A8E34B'; }
+  else { out.color = '#FF67E7'; out.textFx = 'outline'; out.outlineColor = '#000000'; }
+  return out;
+}
+function ensureTemplateStyle(t){
+  if (!t) return t;
+  var res = Object.assign({}, t);
+  var sig = signatureStyle(t);
+  if (!res.roles && sig && sig.roles) res.roles = sig.roles;
+  if (!res.color && !(res.gradient && res.gradient.length)){
+    if (sig && sig.gradient) res.gradient = sig.gradient.slice();
+    else if (sig && sig.color) res.color = sig.color;
+  }
+  if (!res.textFx && sig && sig.textFx) res.textFx = sig.textFx;
+  if (!res.outlineColor && sig && sig.outlineColor) res.outlineColor = sig.outlineColor;
+  if (!res.normalColor) res.normalColor = '#FFFFFF';
+  return res;
+}
 function effectiveTemplate(t){
   if (!t) return t;
   var c = customStyles[t.id];
-  return c ? Object.assign({}, t, c) : t;
+  return ensureTemplateStyle(c ? Object.assign({}, t, c) : t);
 }
 function currentStyle(){ return current ? effectiveTemplate(current) : null; }
 function saveCustom(){
@@ -463,15 +519,25 @@ function buildGalCard(t, idx){
   label.style.cursor = 'pointer';
   label.addEventListener('click', function(e){
     e.stopPropagation();
-    // Apply template styles silently
-    const et = effectiveTemplate(t);
-    if (et && current.id !== et.id) {
-      selectTemplate(et.id);
-    }
+    selectTemplate(t.id);
   });
   card.appendChild(thumb); card.appendChild(label);
   card.addEventListener('click', function(){ selectTemplate(t.id); });
+  // Double-click: same immediate apply + redraw, no text selection.
+  card.addEventListener('dblclick', function(e){
+    e.preventDefault();
+    selectTemplate(t.id);
+  });
   return card;
+}
+function syncSelectedCards(){
+  if (!current) return;
+  document.querySelectorAll('.gal-card').forEach(function(c){
+    c.classList.toggle('selected', c.dataset.id === current.id);
+  });
+  document.querySelectorAll('.tpl-card').forEach(function(c){
+    c.classList.toggle('selected', c.dataset.id === current.id);
+  });
 }
 function rolesHero(raw){ var t = effectiveTemplate(raw); return tplRoles(t).hero || {face:GAL_FONTS[hashStr(t.id) % GAL_FONTS.length], upper:true}; }
 function rolesNormal(raw){ var t = effectiveTemplate(raw); return tplRoles(t).normal || {face:'inter', upper:false}; }
@@ -622,6 +688,10 @@ function renderGrid(){
       btn.appendChild(b);
     }
     btn.addEventListener('click', function(){ selectTemplate(t.id); });
+    btn.addEventListener('dblclick', function(e){
+      e.preventDefault();
+      selectTemplate(t.id);
+    });
     frag.appendChild(btn);
   });
   grid.innerHTML = '';
@@ -644,15 +714,22 @@ function selectTemplate(id){
   renderEditor();
   renderWordTimeline();
   lastTimedIdx = -999;
+  syncSelectedCards();
+  // Force an IMMEDIATE redraw of the caption overlay with the new template's
+  // full style — even if the video is paused or Whisper is still syncing.
+  var slice = null;
   if (videoEl.src && timedWords && timedWords.length){
-    renderTimedCaption();
-  } else {
-    renderCaption();
+    var tt = videoEl.currentTime || 0;
+    var idx = -1, i;
+    for (i=0;i<timedWords.length;i++){ if (+timedWords[i].start <= tt) idx = i; else break; }
+    if (idx < 0) idx = 0;
+    slice = timedWords.slice(Math.max(0, idx - 4), idx + 1).map(function(x){ return x.w; });
   }
+  renderCaption(slice);
   if (playing){
     clearInterval(timer);
     timer = setInterval(tick, timedWords ? 120 : 450);
-  } else {
+  } else if (!videoEl.src || !videoEl.paused){
     setPlaying(true);
   }
 }
