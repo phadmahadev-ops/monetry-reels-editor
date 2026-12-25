@@ -7,7 +7,9 @@ var allTemplates = DATA.templates || [];
 var $ = function(id){ return document.getElementById(id); };
 var grid = $('tplGrid'), searchEl = $('search'), countEl = $('tplCount');
 var stageEl = $('stage'), videoEl = $('video'), captionBox = $('captionBox');
+var stageBg = $('stageBg');
 var captionText = $('captionText'), secondLine = $('secondLine');
+var fgCutout = $('fgCutout');
 var sizeRange = $('sizeRange'), posRange = $('posRange'), popAnim = $('popAnim');
 var sampleText = $('sampleText'), playBtn = $('playBtn'), nowPlaying = $('nowPlaying');
 var detailsEl = $('details'), exportBtn = $('exportBtn'), exportStatus = $('exportStatus');
@@ -266,11 +268,30 @@ function captionWordSpan(w, isHero, heroSt, normalSt, base, heroScale, t, animat
   }
   return span;
 }
+function usingSampleMedia(){
+  return !selectedFile;
+}
+function renderForeground(t){
+  if (!fgCutout) return;
+  var showFg = !!(t && t.behind) && usingSampleMedia();
+  if (showFg){
+    if (!fgCutout.firstChild){
+      var im = document.createElement('img');
+      im.src = 'demo/person-cutout.png';
+      im.alt = 'Person foreground cutout';
+      fgCutout.appendChild(im);
+    }
+    fgCutout.hidden = false;
+  } else {
+    fgCutout.hidden = true;
+  }
+}
 function renderCaption(overrideSlice){
-  if (!current){ captionText.innerHTML=''; secondLine.textContent=''; renderBehind(null); return; }
+  if (!current){ captionText.innerHTML=''; secondLine.textContent=''; renderBehind(null); renderForeground(null); return; }
   var t = currentStyle();
   var ws = words();
   renderBehind(t);
+  renderForeground(t);
   if (!ws.length){ captionText.innerHTML=''; return; }
   if (wordIdx >= ws.length) wordIdx = 0;
 
@@ -386,6 +407,7 @@ var GAL_CATEGORIES = [
 ];
 var GAL_CAT_ALIAS = {'fx':'neon', 'business':'speakers', 'contentaware':'behind', 'story':'creators'};
 function galCatOf(t){
+  if (t && t.cat) return t.cat;
   var raw = GAL_CAT_MAP[t.id];
   if (raw){
     var key = GAL_CAT_ALIAS[raw] || raw;
@@ -582,7 +604,7 @@ function renderGallery(){
   categoryChipsEl.innerHTML = '';
   var chipDefs = [{key:'all', label:'For you'}].concat(
     GAL_CATEGORIES.map(function(c){ return {key:c.key, label:c.title}; }),
-    [{key:'popular', label:'★ Popular'}, {key:'all-styles', label:'All 430'}]
+    [{key:'popular', label:'★ Popular'}, {key:'all-styles', label:'All ' + allTemplates.length}]
   );
   chipDefs.forEach(function(ch){
     var b = document.createElement('button');
@@ -602,7 +624,7 @@ function renderGallery(){
     var title = q ? 'Results for “' + searchEl.value.trim() + '”'
                : filterMode === 'popular' ? '★ Popular'
                : activeCategory === 'popular' ? '★ Popular templates'
-               : 'All 430 templates (A–Z)';
+               : 'All ' + allTemplates.length + ' templates (A–Z)';
     var subList = (activeCategory === 'all-styles' && !q && filterMode === 'all')
       ? allTemplates.slice().sort(function(a,b){ return a.id.localeCompare(b.id); })
       : (activeCategory === 'popular' ? popular : list);
@@ -1086,6 +1108,8 @@ $('videoInput').addEventListener('change', function(e){
     selectedFile = f;
     videoEl.src = URL.createObjectURL(f);
     stageEl.classList.add('has-video');
+    stageEl.classList.remove('has-stagebg');
+    if (stageBg) stageBg.hidden = true;
     exportBtn.disabled = false;
     exportStatus.textContent = 'Video loaded: ' + f.name;
     videoEl.load();
@@ -1214,6 +1238,8 @@ $('samplePhotoBtn').addEventListener('click', function(){
   videoEl.removeAttribute('src');
   videoEl.load();
   stageEl.classList.remove('has-video');
+  stageEl.classList.add('has-stagebg');
+  if (stageBg) stageBg.hidden = false;
   exportBtn.disabled = true;
   exportStatus.textContent = 'Sample photo preview ON — apna video upload karo to speech auto-sync aur MP4 export hoga.';
   if (!playing) setPlaying(true); else renderCaption();
@@ -1275,7 +1301,8 @@ exportBtn.addEventListener('click', function(){
     behindSize: st.behindSize || 100,
     roles: {normal: res(roles.normal), hero: res(roles.hero), line: res(roles.line)},
     lineLabel: roles.line ? (roles.line.label || '') : '',
-    wordTimings: (timedWords && sampleText.value === timedText) ? timedWords : null
+    wordTimings: (timedWords && sampleText.value === timedText) ? timedWords : null,
+    behind: !!(st.behind) && !selectedFile
   };
   exporting = true;
   exportBtn.disabled = true;
@@ -1814,7 +1841,7 @@ window.addEventListener('error', function(ev){
 renderGrid();
 renderWordTimeline();
 renderEditor();
-detailsEl.innerHTML = '<p class="empty-note">Left se koi bhi template select karo — caption preview turant usi style me realtime chalega. 430 templates, 665 fonts, bilkul offline.</p>';
+detailsEl.innerHTML = '<p class="empty-note">Left se koi bhi template select karo — caption preview turant usi style me realtime chalega. ' + allTemplates.length + ' templates, 665 fonts, bilkul offline.</p>';
 loadDemo();
 var firstPopular = null;
 for (var i=0;i<allTemplates.length;i++){ if (allTemplates[i].popular){ firstPopular = allTemplates[i]; break; } }

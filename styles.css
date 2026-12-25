@@ -387,7 +387,12 @@ img{display:block;max-width:100%}
   border:1px solid var(--border-strong);
   box-shadow:var(--shadow-3),0 0 0 1px rgba(255,255,255,.02);
 }
-.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage-bg{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;object-position:center;z-index:0;
+}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;background:transparent}
+.stage.has-stagebg .stage-empty{display:none}
 .stage-empty{
   position:absolute;inset:0;
   display:flex;align-items:center;justify-content:center;
@@ -411,6 +416,12 @@ img{display:block;max-width:100%}
   text-align:center;
   pointer-events:none;z-index:2;
 }
+/* behind-the-person foreground cutout sits ABOVE the caption text */
+.fg-cutout{
+  position:absolute;inset:0;z-index:3;
+  pointer-events:none;
+}
+.fg-cutout img{width:100%;height:100%;object-fit:cover;display:block}
 .caption-text{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 .02em}
 .caption-text .w{display:inline-block}
 .second-line{font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.85;margin-bottom:6px}

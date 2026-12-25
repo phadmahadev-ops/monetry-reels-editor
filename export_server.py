@@ -283,6 +283,17 @@ def render_job(job_id, in_path, params):
         behind_scale = float(params.get('behindSize') or 100) / 100.0
         stacked = bool(params.get('stacked'))
         text_fx = params.get('textFx') or 'shadow'
+        # Behind-the-person layering: foreground cutout (person) composited ABOVE
+        # the caption text, so text sits behind the subject.
+        use_fg = bool(params.get('behind'))
+        fg_img = None
+        fg_path = os.path.join(ROOT, 'demo', 'person-cutout.png')
+        if use_fg and os.path.exists(fg_path):
+            try:
+                from PIL import Image as _Img
+                fg_img = _Img.open(fg_path).convert('RGBA').resize((W, H), Image.LANCZOS)
+            except Exception:
+                fg_img = None
         total_frames = max(1, int(duration * fps))
 
         out_path = os.path.join(JOBS_DIR, job_id + '.mp4')
@@ -429,6 +440,9 @@ def render_job(job_id, in_path, params):
                     else:
                         fill = hex2rgb(hero_color) if hero_color else (255,255,255)
                         draw_tracked(draw, (hx, y_hero), hero_txt, hfont, fill + (255,), htrack)
+                # composite person foreground cutout ABOVE captions (behind-the-person)
+                if fg_img is not None:
+                    img = Image.alpha_composite(img.convert('RGBA'), fg_img).convert('RGB')
                 enc.stdin.write(img.tobytes())
                 idx += 1
                 if idx % 15 == 0:

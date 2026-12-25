@@ -17,13 +17,13 @@
       <div class="logo">◉</div>
       <div class="brand-text">
         <div class="brand-name">MONETRY <span>REELS EDITOR</span></div>
-        <div class="brand-sub">by <a href="https://monetry.in" target="_blank">monetry.in</a> · 430 templates · 400+ fonts</div>
+        <div class="brand-sub">by <a href="https://monetry.in" target="_blank">monetry.in</a> · 439 templates · 400+ fonts</div>
       </div>
     </div>
 
     <div class="topbar-center">
       <button id="langBtn" class="btn ghost" type="button">🌐 Captions look like: English</button>
-      <input id="search" class="search" type="search" placeholder="Search 430 templates…" aria-label="Search templates"/>
+      <input id="search" class="search" type="search" placeholder="Search 439 templates…" aria-label="Search templates"/>
     </div>
 
     <div class="top-actions">
@@ -142,7 +142,8 @@
     <main class="preview-panel center-stage">
 
       <div class="preview-stage-wrap">
-        <div id="stage" class="stage">
+        <div id="stage" class="stage has-stagebg">
+          <img id="stageBg" class="stage-bg" src="demo/sample-portrait.jpg" alt="Sample background"/>
           <video id="video" playsinline loop muted></video>
           <div id="stageEmpty" class="stage-empty">
             <p>Sample photo preview · upload your video to replace it</p>
@@ -152,6 +153,8 @@
             <div id="secondLine" class="second-line"></div>
             <div id="captionText" class="caption-text"></div>
           </div>
+          <!-- behind-the-person foreground cutout (person overlays the caption text) -->
+          <div id="fgCutout" class="fg-cutout" hidden></div>
           <div id="stageBadge" class="stage-badge">FRONT</div>
         </div>
       </div>
