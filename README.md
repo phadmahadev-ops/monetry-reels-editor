@@ -35,7 +35,7 @@ Left panel me ab **Visual Menu** (default) milega — moonshot-style category ro
 
 - **Apna sample image badalne ke liye:** `demo/sample-portrait.jpg` ko apni 9:16 photo se replace karo — menu cards, stage sample preview aur README grid sab usi photo se render honge.
 - **🖼 Sample Photo** button: bina video upload kiye hi sample image par captions ka live preview dekho.
-- **🌐 Captions look like:** writing-style picker (English ABC, हिन्दी, मराठी, বাংলা, தமிழ், తెలుగు, ગુજરાતી, Kannada, Malayalam, Punjabi, Urdu + 20 Indian languages) — "Only the writing changes. Your words stay the same."
+- **🌐 Captions look like:** writing-style picker (English ABC, Hinglish, हिन्दी, मराठी, বাংলা, தமிழ், తెలుగు, ગુજરાતી, Kannada, Malayalam, Punjabi, Urdu, Santali… all 23 Indian languages) with matched Anek / Noto script fonts — "Only the writing changes. Your words stay the same."
 
 ## Features
 

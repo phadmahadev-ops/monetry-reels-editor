@@ -167,6 +167,7 @@ function renderCaption(overrideSlice){
   var slice = overrideSlice || ws.slice(Math.max(0, wordIdx - 4), wordIdx + 1);
   captionText.innerHTML = '';
   captionText.style.fontSize = base + 'px';
+  captionText.style.direction = /[\u0600-\u06FF]/.test(ws.join(' ')) ? 'rtl' : 'ltr';
   slice.forEach(function(w, i){
     var span = document.createElement('span');
     span.className = 'w' + ((i === slice.length - 1 && popAnim.checked) ? ' pop' : '');
@@ -643,6 +644,7 @@ sampleText.addEventListener('input', function(){
 /* ---------- Captions look like (writing style / language picker) ---------- */
 var LANGS = [
   {id:'abc', native:'abc', label:'English letters (ABC) · any language, Hinglish too', suggested:true, sample:'Ye template bilkul viral ready hai doston'},
+  {id:'hinglish', native:'Hinglish', label:'Hindi in English letters', suggested:true, sample:'Ye template bilkul viral hai doston'},
   {id:'hi', native:'मेरा नया वीडियो', label:'Hindi', suggested:true, sample:'ये टेम्पलेट बिल्कुल वायरल है दोस्तों'},
   {id:'mr', native:'माझं नवीन व्हिडिओ', label:'Marathi', suggested:true, sample:'हे टेम्पलेट खूप वायरल आहे'},
   {id:'ur', native:'میرا نیا ویڈیو', label:'Urdu', suggested:true, sample:'یہ ٹیمپلیٹ بالکل وائرل ہے'},
@@ -677,7 +679,9 @@ var SCRIPT_FONTS = [
   {re:/[\u0C00-\u0C7F]/, font:"'Anek Telugu',sans-serif"},
   {re:/[\u0C80-\u0CFF]/, font:"'Anek Kannada',sans-serif"},
   {re:/[\u0D00-\u0D7F]/, font:"'Anek Malayalam',sans-serif"},
-  {re:/[\u0600-\u06FF]/, font:"'Noto Naskh Arabic','Anek Devanagari',serif"}
+  {re:/[\u1C50-\u1C7F]/, font:"'Noto Sans Ol Chiki',sans-serif"},
+  {re:/[\uABC0-\uABFF]/, font:"'Noto Sans Meetei Mayek',sans-serif"},
+  {re:/[\u0600-\u06FF]/, font:"'Noto Nastaliq Urdu',serif"}
 ];
 function scriptFontFor(text){
   for (var i=0;i<SCRIPT_FONTS.length;i++){ if (SCRIPT_FONTS[i].re.test(text)) return SCRIPT_FONTS[i].font; }
