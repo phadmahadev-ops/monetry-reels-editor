@@ -643,8 +643,18 @@ function selectTemplate(id){
   renderDetails(t);
   renderEditor();
   renderWordTimeline();
-  renderCaption();
-  if (!playing) setPlaying(true);
+  lastTimedIdx = -999;
+  if (videoEl.src && timedWords && timedWords.length){
+    renderTimedCaption();
+  } else {
+    renderCaption();
+  }
+  if (playing){
+    clearInterval(timer);
+    timer = setInterval(tick, timedWords ? 120 : 450);
+  } else {
+    setPlaying(true);
+  }
 }
 
 function esc(s){
@@ -670,11 +680,22 @@ function renderDetails(raw){
   html += '<div class="dim">' + esc(t.id) + (t.badge ? ' · badge: ' + esc(t.badge) : '') + '</div>';
   if (t.desc) html += '<div class="desc">' + esc(t.desc) + '</div>';
 
-  html += '<div><div class="kv" style="margin-bottom:6px"><b>Colors</b></div><div class="chiprow">';
-  if (t.color) html += '<span class="swatch" style="background:' + esc(t.color) + '" title="' + esc(t.color) + '"></span><span class="chip">' + esc(t.color) + '</span>';
-  if (t.gradient) html += '<span class="swatch" style="background:linear-gradient(180deg,' + t.gradient.map(esc).join(',') + ')"></span><span class="chip">gradient ' + t.gradient.length + ' stops</span>';
-  if (!t.color && !t.gradient) html += '<span class="chip">white</span>';
-  html += '</div></div>';
+  html += '<div class="color-editor">';
+  html += '<div class="kv"><b>Colors</b></div>';
+  var colA = t.color || '#FFFFFF';
+  var gradB = (t.gradient && t.gradient.length > 1) ? t.gradient[t.gradient.length-1].split(' ')[0] : '#F74AA9';
+  var normalCol = t.normalColor || '#FFFFFF';
+  html += '<div class="ce-row"><label>Primary / hero</label>' +
+          '<input type="color" class="ce-pick" data-ce="color" value="' + esc(colA) + '"/>' +
+          '<input type="text" class="ce-hex" data-cehex="color" value="' + esc(colA) + '" spellcheck="false"/></div>';
+  html += '<div class="ce-row"><label>Gradient end</label>' +
+          '<input type="color" class="ce-pick" data-ce="grad" value="' + esc(gradB) + '"/>' +
+          '<input type="text" class="ce-hex" data-cehex="grad" value="' + esc(gradB) + '" spellcheck="false"/></div>';
+  html += '<div class="ce-row"><label>Plain text</label>' +
+          '<input type="color" class="ce-pick" data-ce="normal" value="' + esc(normalCol) + '"/>' +
+          '<input type="text" class="ce-hex" data-cehex="normal" value="' + esc(normalCol) + '" spellcheck="false"/></div>';
+  html += '<button type="button" class="btn ghost btn-sm" id="resetColorsBtn">↺ Reset Colors</button>';
+  html += '</div>';
 
   html += '<div><div class="kv" style="margin-bottom:6px"><b>Role fonts</b></div>' +
           faceLine('Plain', roles.normal) + faceLine('Hero', roles.hero) + faceLine('Line', roles.line) + '</div>';
@@ -686,6 +707,64 @@ function renderDetails(raw){
   html += '<p class="dim">Monetry template library · realtime preview · captions auto-sync with speech · MP4 export with audio.</p>';
   detailsEl.innerHTML = html;
 }
+
+/* ---------- inspector color editor (live pickers) ---------- */
+function hexNorm(v){
+  v = String(v || '').trim().replace(/^#/, '');
+  return /^[0-9a-fA-F]{6}$/.test(v) ? ('#' + v.toLowerCase()) : null;
+}
+function applyColorEdit(key, val){
+  if (!current) return;
+  val = hexNorm(val) || val;
+  var t = currentStyle();
+  if (key === 'color'){
+    setOverride('color', val);
+    if (t.gradient && t.gradient.length){
+      var lastStop = t.gradient[t.gradient.length-1].split(' ');
+      setOverride('gradient', [val + ' 0%', (lastStop[0] || val) + ' ' + (lastStop[1] || '100%')]);
+    }
+  } else if (key === 'grad'){
+    var startC = (t.gradient && t.gradient.length) ? t.gradient[0].split(' ')[0] : (t.color || '#A64AF7');
+    var endStop = (t.gradient && t.gradient.length > 1) ? (t.gradient[t.gradient.length-1].split(' ')[1] || '100%') : '100%';
+    setOverride('gradient', [startC + ' 0%', val + ' ' + endStop]);
+  } else if (key === 'normal'){
+    setOverride('normalColor', val);
+  }
+  renderCaption();
+  renderEditor();
+}
+function applyHexEdit(key, val){
+  var h = hexNorm(val);
+  if (!h) return;
+  var pick = detailsEl.querySelector('.ce-pick[data-ce="' + key + '"]');
+  if (pick) pick.value = h;
+  applyColorEdit(key, h);
+}
+function resetColors(){
+  if (!current) return;
+  var c = customStyles[current.id];
+  if (c){
+    delete c.color; delete c.gradient; delete c.normalColor;
+    if (!Object.keys(c).length) delete customStyles[current.id];
+    saveCustom();
+  }
+  renderDetails(current);
+  renderEditor();
+  renderCaption();
+  renderGrid();
+}
+detailsEl.addEventListener('input', function(e){
+  var t = e.target;
+  if (!t) return;
+  if (t.classList && t.classList.contains('ce-pick')){
+    applyColorEdit(t.dataset.ce, t.value);
+  } else if (t.classList && t.classList.contains('ce-hex')){
+    applyHexEdit(t.dataset.cehex, t.value);
+  }
+});
+detailsEl.addEventListener('click', function(e){
+  if (e.target && e.target.id === 'resetColorsBtn') resetColors();
+});
 
 /* ---------- local word timeline (edit words, not a timeline) ---------- */
 var timelineEl = $('wordTimeline'), wordCountEl = $('wordCount');

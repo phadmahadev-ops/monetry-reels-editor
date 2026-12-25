@@ -162,6 +162,66 @@
     });
   }
 
+  /* ---------- Video transport bar (play/pause + scrub + duration + mute) ---------- */
+  var vid = document.getElementById('video');
+  var vPlay = document.getElementById('videoPlayBtn');
+  var vSeek = document.getElementById('videoSeek');
+  var vTime = document.getElementById('videoTime');
+  var vMute = document.getElementById('videoMuteBtn');
+  function fmtTime(s){
+    s = Math.max(0, Math.floor(s || 0));
+    var m = Math.floor(s / 60), sec = s % 60;
+    return m + ':' + (sec < 10 ? '0' : '') + sec;
+  }
+  function syncTransport(){
+    if (!vSeek || !vTime) return;
+    var d = vid.duration;
+    if (!d || !isFinite(d) || d <= 0){
+      vSeek.max = 0; vSeek.value = 0;
+      vTime.textContent = '0:00 / 0:00';
+      return;
+    }
+    vSeek.max = d;
+    vSeek.value = Math.min(vid.currentTime, d);
+    vTime.textContent = fmtTime(vid.currentTime) + ' / ' + fmtTime(d);
+  }
+  if (vid && vPlay){
+    vid.addEventListener('loadedmetadata', syncTransport);
+    vid.addEventListener('durationchange', syncTransport);
+    vid.addEventListener('timeupdate', syncTransport);
+    vid.addEventListener('play', function(){ vPlay.textContent = '❚❚'; });
+    vid.addEventListener('pause', function(){ vPlay.textContent = '▶'; });
+    vPlay.addEventListener('click', function(){
+      if (!vid.src) return;
+      if (vid.paused) vid.play().catch(function(){}); else vid.pause();
+    });
+  }
+  if (vid && vSeek){
+    vSeek.addEventListener('input', function(){
+      var val = parseFloat(vSeek.value);
+      if (!isFinite(val)) return;
+      vid.currentTime = val;
+      if (vTime) vTime.textContent = fmtTime(vid.currentTime) + ' / ' + fmtTime(vid.duration || 0);
+    });
+  }
+  if (vid && vMute){
+    vMute.addEventListener('click', function(){
+      vid.muted = !vid.muted;
+      vMute.textContent = vid.muted ? '🔇' : '🔊';
+    });
+    vid.addEventListener('volumechange', function(){ vMute.textContent = vid.muted ? '🔇' : '🔊'; });
+  }
+  /* Spacebar toggles video play/pause (when not typing) */
+  document.addEventListener('keydown', function(e){
+    var tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (e.code === 'Space' && ['input','textarea','select'].indexOf(tag) === -1){
+      e.preventDefault();
+      if (vid && vid.src){
+        if (vid.paused) vid.play().catch(function(){}); else vid.pause();
+      }
+    }
+  });
+
   /* ---------- Kick off ---------- */
   showPanel('templates');
 })();

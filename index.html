@@ -156,6 +156,14 @@
         </div>
       </div>
 
+      <!-- video transport: play/pause + scrub + duration + mute -->
+      <div class="video-transport" id="videoTransport">
+        <button id="videoPlayBtn" class="tr-btn" type="button" title="Play / Pause (Space)">▶</button>
+        <input id="videoSeek" class="vseek" type="range" min="0" max="0" step="0.01" value="0" aria-label="Seek"/>
+        <span id="videoTime" class="vtime">0:00 / 0:00</span>
+        <button id="videoMuteBtn" class="tr-btn" type="button" title="Mute / Unmute">🔊</button>
+      </div>
+
       <div class="inspector">
         <div class="inspector-head">
           <span class="inspector-title">Inspector</span>
