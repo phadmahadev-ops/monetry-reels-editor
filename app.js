@@ -127,6 +127,10 @@ function renderTimedCaption(){
 }
 
 function startTranscribe(file){
+  try { startTranscribeInner(file); }
+  catch(e){ exportStatus.textContent = 'Sync start error: ' + (e && e.message || e); }
+}
+function startTranscribeInner(file){
   timedWords = null; timedText = ''; lastTimedIdx = -999;
   if (location.protocol === 'file:'){
     exportStatus.textContent = 'Sync ke liye http://localhost:8765/ pe kholo — fixed timing chalega.';
@@ -505,6 +509,7 @@ function setCategory(key){
 function renderGallery(){
   var q = (searchEl.value || '').trim().toLowerCase();
   var list = filtered();
+  var popular = allTemplates.filter(function(t){ return t.popular || t.badge === 'popular'; });
   countEl.textContent = list.length + ' templates';
 
   // chips
@@ -919,16 +924,20 @@ posRange.addEventListener('input', function(){
   captionBox.style.top = posRange.value + '%';
 });
 $('videoInput').addEventListener('change', function(e){
-  var f = e.target.files && e.target.files[0];
-  if (!f) return;
-  selectedFile = f;
-  videoEl.src = URL.createObjectURL(f);
-  stageEl.classList.add('has-video');
-  exportBtn.disabled = false;
-  exportStatus.textContent = 'Video loaded: ' + f.name;
-  videoEl.load();
-  if (window._browserMode) startBrowserTranscribe(f); else startTranscribe(f);
-  if (!playing) setPlaying(true);
+  try {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    selectedFile = f;
+    videoEl.src = URL.createObjectURL(f);
+    stageEl.classList.add('has-video');
+    exportBtn.disabled = false;
+    exportStatus.textContent = 'Video loaded: ' + f.name;
+    videoEl.load();
+    if (window._browserMode) startBrowserTranscribe(f); else startTranscribe(f);
+    if (!playing) setPlaying(true);
+  } catch(er){
+    exportStatus.textContent = 'Upload error: ' + (er && er.message || er);
+  }
 });
 sampleText.addEventListener('input', function(){
   wordIdx = 0;
@@ -1638,6 +1647,14 @@ async function startBrowserExportRecorder(){
 
 
 /* ---------- init ---------- */
+window.addEventListener('unhandledrejection', function(ev){
+  var el = document.getElementById('exportStatus');
+  if (el) el.textContent = 'Async error: ' + ((ev.reason && (ev.reason.message || ev.reason)) || ev.reason);
+});
+window.addEventListener('error', function(ev){
+  var el = document.getElementById('exportStatus');
+  if (el && ev.message) el.textContent = 'Page error: ' + ev.message;
+});
 renderGrid();
 renderWordTimeline();
 renderEditor();

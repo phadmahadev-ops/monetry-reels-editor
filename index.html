@@ -3,112 +3,226 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Monetry Reels Editor — Viral Caption Templates</title>
+<title>Monetry Reels Editor — Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236366F1'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='white' stroke-width='4'/%3E%3C/svg%3E"/>
 <link rel="stylesheet" href="fonts.css"/>
 <link rel="stylesheet" href="styles.css"/>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <div class="logo">◉</div>
-    <div>
-      <div class="brand-name">MONETRY <span>REELS EDITOR</span></div>
-      <div class="brand-sub">by <a href="https://monetry.in" target="_blank" style="color:#a78bfa;text-decoration:none">monetry.in</a> · 430 viral templates · 400+ fonts</div>
-    </div>
-  </div>
-  <div class="top-actions">
-    <a class="btn ghost" href="https://monetry.in" target="_blank">monetry.in ↗</a>
-    <button id="langBtn" class="btn ghost" type="button">🌐 Captions look like: English</button>
-    <label class="btn ghost" for="videoInput">⬆ Upload Video</label>
-    <input id="videoInput" type="file" accept="video/*" hidden/>
-    <button id="browserModeBtn" class="btn ghost" type="button">🌐 Browser: OFF</button>
-    <button id="exportBtn" class="btn primary" disabled>⬇ Export MP4</button>
-    <button id="exportJsonBtn" class="btn">Template JSON</button>
-  </div>
-</header>
+<div class="studio-app">
 
-<main class="layout">
-  <!-- LEFT: templates -->
-  <aside class="panel left">
-    <div class="panel-head">
-      <h2>Templates</h2>
-      <span id="tplCount" class="count"></span>
-    </div>
-    <input id="search" class="search" type="search" placeholder="Search 430 templates… (e.g. glow, kumar)  [ / ]"/>
-    <div class="tabs">
-      <button class="tab active" data-filter="all">All</button>
-      <button class="tab" data-filter="popular">★ Popular</button>
-      <button class="tab" data-filter="roles">With Fonts</button>
-    </div>
-    <div class="view-bar">
-      <button id="viewGalleryBtn" class="view-btn active" type="button">▦ Visual Menu</button>
-      <button id="viewListBtn" class="view-btn" type="button">☰ Compact</button>
-    </div>
-    <div id="categoryChips" class="category-chips"></div>
-    <div id="gallery" class="gallery"></div>
-    <div id="tplGrid" class="tpl-grid" hidden></div>
-  </aside>
-
-  <!-- CENTER: stage -->
-  <section class="stage-wrap">
-    <div class="stage-toolbar">
-      <button id="playBtn" class="btn primary">▶ Preview captions</button>
-      <button id="samplePhotoBtn" class="btn ghost" type="button">🖼 Sample Photo</button>
-      <div class="seg" id="captionModeBar" title="Caption edit mode">
-        <button type="button" data-mode="all" class="active">All</button>
-        <button type="button" data-mode="line">Line</button>
-        <button type="button" data-mode="words">Words</button>
+  <!-- ============================ 1. TOP HEADER BAR (56px) ============================ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div class="brand-text">
+        <div class="brand-name">MONETRY <span>REELS EDITOR</span></div>
+        <div class="brand-sub">by <a href="https://monetry.in" target="_blank">monetry.in</a> · 430 templates · 400+ fonts</div>
       </div>
-      <button id="layerBtn" class="btn ghost" type="button" title="Swap front / behind caption layer">⇅ Front</button>
+    </div>
+
+    <div class="topbar-center">
+      <button id="langBtn" class="btn ghost" type="button">🌐 Captions look like: English</button>
+      <input id="search" class="search" type="search" placeholder="Search 430 templates…" aria-label="Search templates"/>
+    </div>
+
+    <div class="top-actions">
+      <label class="btn ghost" for="videoInput">⬆ Upload Video</label>
+      <input id="videoInput" type="file" accept="video/*" hidden/>
+      <button id="browserModeBtn" class="btn ghost btn-sm" type="button">🌐 Browser: OFF</button>
+      <button id="exportJsonBtn" class="btn ghost" type="button">Template JSON</button>
+      <button id="exportBtn" class="btn primary" disabled>⬇ Export MP4</button>
+    </div>
+  </header>
+
+  <!-- ============================ 2. MAIN STUDIO BODY ============================ -->
+  <div class="app-body">
+
+    <!-- ── Left vertical icon rail (72px) ── -->
+    <nav class="rail" aria-label="Studio tools">
+      <button class="rail-btn active" data-panel="templates" type="button"><span class="rail-ic">▦</span><span>Templates</span></button>
+      <button class="rail-btn" data-panel="transcript" type="button"><span class="rail-ic">💬</span><span>Transcript</span></button>
+      <button class="rail-btn" data-panel="autoedit" type="button"><span class="rail-ic">⚡</span><span>Auto Edit</span></button>
+      <button class="rail-btn" data-panel="ai" type="button"><span class="rail-ic">✦</span><span>AI Features</span></button>
+      <button class="rail-btn" data-panel="broll" type="button"><span class="rail-ic">🎞</span><span>B-roll</span></button>
+      <button class="rail-btn" data-panel="audio" type="button"><span class="rail-ic">🔊</span><span>Audio</span></button>
+      <button class="rail-btn" data-panel="effects" type="button"><span class="rail-ic">✨</span><span>Effects</span></button>
+      <button class="rail-btn" data-panel="graphics" type="button"><span class="rail-ic">🖌</span><span>Graphics</span></button>
+    </nav>
+
+    <!-- ── Center-left studio panel: template browser ── -->
+    <aside class="studio-panel" id="panelTemplates">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>Templates</h2>
+          <span id="tplCount" class="count"></span>
+        </div>
+        <div class="view-bar">
+          <button id="viewGalleryBtn" class="view-btn active" type="button">▦ Visual Menu</button>
+          <button id="viewListBtn" class="view-btn" type="button">☰ Compact</button>
+        </div>
+      </div>
+
+      <div class="panel-tabs">
+        <button class="tab active" data-filter="all">All</button>
+        <button class="tab" data-filter="popular">★ Popular</button>
+        <button class="tab" data-filter="roles">With Fonts</button>
+      </div>
+
+      <div id="categoryChips" class="category-chips"></div>
+      <div id="gallery" class="gallery"></div>
+      <div id="tplGrid" class="tpl-grid" hidden></div>
+    </aside>
+
+    <!-- ── Transcript panel: focuses word timeline + caption editor ── -->
+    <section class="tool-panel" id="panelTranscript" hidden>
+      <div class="tool-panel-inner">
+        <h2>Transcript & Captions</h2>
+        <p class="tool-sub">Word timeline is pinned to the bottom bar — click a word to seek, double-click to edit, × to remove.</p>
+        <button id="tlFocusBtn" class="btn primary" type="button">⌖ Focus Word Timeline</button>
+        <button id="tlLangBtn" class="btn ghost" type="button">🌐 Change caption language</button>
+        <div class="placeholder-card">
+          <div class="placeholder-ic">💬</div>
+          <h4>Auto speech sync</h4>
+          <p>Upload a video (top-right) and the transcript will auto-sync with speech via Whisper. In browser mode everything runs locally.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Placeholder panels ready for future hooks ── -->
+    <section class="tool-panel" id="panelAutoedit" hidden>
+      <div class="tool-panel-inner">
+        <h2>Auto Edit</h2>
+        <p class="tool-sub">One-click refinements for your cut.</p>
+        <div class="placeholder-card"><div class="placeholder-ic">⚡</div><h4>Auto-edit tools</h4><p>Auto-cut silences, trim to hooks, match pacing. Coming soon.</p></div>
+      </div>
+    </section>
+
+    <section class="tool-panel" id="panelAi" hidden>
+      <div class="tool-panel-inner">
+        <h2>AI Features</h2>
+        <p class="tool-sub">Intelligent assistance for captions and edits.</p>
+        <div class="placeholder-card"><div class="placeholder-ic">✦</div><h4>AI toolbox</h4><p>Auto-captions, hook generation, style transfer. Coming soon.</p></div>
+      </div>
+    </section>
+
+    <section class="tool-panel" id="panelBroll" hidden>
+      <div class="tool-panel-inner">
+        <h2>B-roll</h2>
+        <p class="tool-sub">Add cutaway footage to your reel.</p>
+        <div class="placeholder-card"><div class="placeholder-ic">🎞</div><h4>B-roll library</h4><p>Stock clips, AI-generated cutaways, smart fill. Coming soon.</p></div>
+      </div>
+    </section>
+
+    <section class="tool-panel" id="panelAudio" hidden>
+      <div class="tool-panel-inner">
+        <h2>Audio</h2>
+        <p class="tool-sub">Sound, music, and voice.</p>
+        <div class="placeholder-card"><div class="placeholder-ic">🔊</div><h4>Audio controls</h4><p>Volume, music library, voiceover, noise removal. Coming soon.</p></div>
+      </div>
+    </section>
+
+    <section class="tool-panel" id="panelEffects" hidden>
+      <div class="tool-panel-inner">
+        <h2>Effects</h2>
+        <p class="tool-sub">Add polish to every frame.</p>
+        <div class="placeholder-card"><div class="placeholder-ic">✨</div><h4>Effects catalog</h4><p>Transitions, filters, glitch, VHS, glow. Coming soon.</p></div>
+      </div>
+    </section>
+
+    <section class="tool-panel" id="panelGraphics" hidden>
+      <div class="tool-panel-inner">
+        <h2>Graphics</h2>
+        <p class="tool-sub">Stickers, shapes, and overlays.</p>
+        <div class="placeholder-card"><div class="placeholder-ic">🖌</div><h4>Graphics library</h4><p>Stickers, progress bars, countdowns, badges. Coming soon.</p></div>
+      </div>
+    </section>
+
+    <!-- ── Right live preview + inspector ── -->
+    <section class="preview-panel">
+
+      <div class="preview-stage-wrap">
+        <div id="stage" class="stage">
+          <video id="video" playsinline loop muted></video>
+          <div id="stageEmpty" class="stage-empty">
+            <p>Sample photo preview · upload your video to replace it</p>
+          </div>
+          <div id="behindBox" class="behind-box" hidden></div>
+          <div id="captionBox" class="caption-box">
+            <div id="secondLine" class="second-line"></div>
+            <div id="captionText" class="caption-text"></div>
+          </div>
+          <div id="stageBadge" class="stage-badge">FRONT</div>
+        </div>
+      </div>
+
+      <div class="inspector">
+        <div class="inspector-head">
+          <span class="inspector-title">Inspector</span>
+          <div class="seg" id="captionModeBar" title="Caption edit mode">
+            <button type="button" data-mode="all" class="active">All</button>
+            <button type="button" data-mode="line">Line</button>
+            <button type="button" data-mode="words">Words</button>
+          </div>
+          <button id="layerBtn" class="btn ghost btn-sm" type="button" title="Swap front / behind caption layer">⇅ Front</button>
+        </div>
+
+        <div class="inspector-body">
+          <div class="control-row">
+            <label class="ctl lbl" for="sampleText">Caption text</label>
+            <input id="sampleText" class="text-input" type="text" value="Ye template bilkul viral ready hai doston"/>
+          </div>
+          <div class="control-row">
+            <label class="ctl lbl" for="sizeRange">Size <span id="sizeVal">100%</span></label>
+            <input id="sizeRange" class="range" type="range" min="50" max="180" value="100"/>
+          </div>
+          <div class="control-row">
+            <label class="ctl lbl" for="posRange">Position <span id="posVal">72%</span></label>
+            <input id="posRange" class="range" type="range" min="30" max="92" value="72"/>
+          </div>
+          <div class="control-row check">
+            <label class="toggle"><input id="popAnim" type="checkbox" checked/><span class="toggle-ui"></span>Pop animation</label>
+          </div>
+
+          <div class="inspector-divider"></div>
+
+          <div class="panel-head sub">
+            <h3>Template</h3>
+            <button id="editToggleBtn" class="btn ghost btn-sm" type="button">✎ Edit</button>
+          </div>
+          <div id="details" class="details"></div>
+          <div id="editorPanel" class="editor-panel" hidden></div>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <!-- ============================ 3. BOTTOM PLAYBACK & WORD TIMELINE BAR ============================ -->
+  <footer class="timeline-bar">
+    <div class="transport">
+      <button id="playBtn" class="play-btn primary" type="button">▶ Preview captions</button>
+      <button id="samplePhotoBtn" class="btn ghost" type="button">🖼 Sample Photo</button>
+      <span class="tr-sep"></span>
+      <button class="tr-btn" type="button" title="Undo (coming soon)">↺</button>
+      <button class="tr-btn" type="button" title="Redo (coming soon)">↻</button>
+      <button class="tr-btn" type="button" title="Select multiple (coming soon)">☑</button>
+      <button class="tr-btn" type="button" title="Split (coming soon)">✂</button>
+      <span class="tr-sep"></span>
+      <button id="selftestBtn" class="tr-btn" type="button" title="Run self-test (diagnostics)">🔍</button>
+      <span class="tr-sep"></span>
       <span id="nowPlaying" class="now-playing">No template selected</span>
     </div>
-
-    <div id="stage" class="stage">
-      <video id="video" playsinline loop muted></video>
-      <div id="stageEmpty" class="stage-empty">
-        <p>Sample photo preview · upload your video to replace it</p>
-      </div>
-      <div id="behindBox" class="behind-box" hidden></div>
-      <div id="captionBox" class="caption-box">
-        <div id="secondLine" class="second-line"></div>
-        <div id="captionText" class="caption-text"></div>
-      </div>
-      <div id="stageBadge" class="stage-badge">FRONT</div>
+    <div class="timeline-head">
+      <span>WORD TIMELINE <b id="wordCount">0</b></span>
+      <span class="timeline-hint">Click word = seek · double-click = edit · × = remove</span>
     </div>
-
-    <div class="controls card">
-      <label class="ctl">Caption text
-        <input id="sampleText" type="text" value="Ye template bilkul viral ready hai doston"/>
-      </label>
-      <label class="ctl">Size <span id="sizeVal">100%</span>
-        <input id="sizeRange" type="range" min="50" max="180" value="100"/>
-      </label>
-      <label class="ctl">Position <span id="posVal">72%</span>
-        <input id="posRange" type="range" min="30" max="92" value="72"/>
-      </label>
-      <label class="ctl check"><input id="popAnim" type="checkbox" checked/> Pop animation</label>
-    </div>
-    <div class="timeline card">
-      <div class="timeline-head">
-        <span>WORD TIMELINE <b id="wordCount">0</b></span>
-        <span class="timeline-hint">Click word = seek · double-click = edit · × = remove</span>
-      </div>
-      <div id="wordTimeline" class="word-timeline"></div>
-    </div>
+    <div id="wordTimeline" class="word-timeline"></div>
     <p id="exportStatus" class="export-status"></p>
-  </section>
+  </footer>
+</div>
 
-  <!-- RIGHT: details -->
-  <aside class="panel right">
-    <div class="panel-head">
-      <h2>Template</h2>
-      <button id="editToggleBtn" class="btn ghost btn-sm" type="button">✎ Edit</button>
-    </div>
-    <div id="details" class="details"></div>
-    <div id="editorPanel" class="editor-panel" hidden></div>
-  </aside>
-</main>
-
+<!-- Language / writing style modal -->
 <div id="langModal" class="modal-backdrop" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="langModalTitle">
     <div class="modal-head">
@@ -124,5 +238,6 @@
 <script src="templates-data.js"></script>
 <script src="gallery-samples.js"></script>
 <script src="app.js"></script>
+<script src="studio-init.js"></script>
 </body>
 </html>

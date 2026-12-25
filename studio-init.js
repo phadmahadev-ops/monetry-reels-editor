@@ -130,6 +130,38 @@
     });
   }
 
+  /* ---------- Drag & drop upload (drop video on the stage) ---------- */
+  var stageEl2 = document.getElementById('stage');
+  if (stageEl2){
+    ['dragover','dragenter'].forEach(function(ev){
+      stageEl2.addEventListener(ev, function(e){
+        e.preventDefault();
+        stageEl2.classList.add('drop-target');
+      });
+    });
+    stageEl2.addEventListener('dragleave', function(){ stageEl2.classList.remove('drop-target'); });
+    stageEl2.addEventListener('drop', function(e){
+      e.preventDefault();
+      stageEl2.classList.remove('drop-target');
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f || !/video\//.test(f.type)){
+        var st = document.getElementById('exportStatus');
+        if (st) st.textContent = 'Sirf video file drop karo (mp4/webm/mov).';
+        return;
+      }
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(f);
+        var inp = document.getElementById('videoInput');
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', {bubbles:true}));
+      } catch(er){
+        var st2 = document.getElementById('exportStatus');
+        if (st2) st2.textContent = 'Drop error: ' + (er && er.message || er);
+      }
+    });
+  }
+
   /* ---------- Kick off ---------- */
   showPanel('templates');
 })();
